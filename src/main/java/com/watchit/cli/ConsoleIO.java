@@ -20,6 +20,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -29,7 +30,8 @@ import java.util.stream.Collectors;
 public final class ConsoleIO {
     public static final String CANCEL_TOKEN = "cancel";
 
-    private static final int PANEL_WIDTH = 76;
+    private static final int PANEL_WIDTH = 86;
+    private static final Pattern ANSI_ESCAPE = Pattern.compile("\\u001B\\[[;\\d]*m");
     private static final DateTimeFormatter EXPIRY_MM_YY = DateTimeFormatter.ofPattern("MM/yy");
     private static final DateTimeFormatter EXPIRY_YYYY_MM = DateTimeFormatter.ofPattern("yyyy-MM");
 
@@ -85,20 +87,36 @@ public final class ConsoleIO {
     public void printBanner() {
         out.println();
         out.println(theme.brand("╭" + "─".repeat(PANEL_WIDTH - 2) + "╮"));
-        out.println(theme.brand("│") + "  " + theme.brand("▶  W A T C H I T")
-                + theme.dim("  —  Terminal Streaming Platform")
-                + " ".repeat(PANEL_WIDTH - 52) + theme.brand("│"));
+        printBoxRow(theme.brand("▶  W A T C H I T") + theme.dim("  —  Terminal Streaming Platform"), true);
         out.println(theme.brand("╰" + "─".repeat(PANEL_WIDTH - 2) + "╯"));
     }
 
     public void printScreenHeader(String breadcrumb, String statusLine) {
         out.println();
         out.println(theme.accent("╭" + "─".repeat(PANEL_WIDTH - 2) + "╮"));
-        out.println(theme.accent("│") + "  " + theme.brand("WATCHIT") + theme.dim("  ›  ") + theme.highlight(breadcrumb));
+        printBoxRow(theme.brand("WATCHIT") + theme.dim("  ›  ") + theme.highlight(breadcrumb), false);
         if (statusLine != null && !statusLine.isBlank()) {
-            out.println(theme.accent("│") + "  " + statusLine);
+            printBoxRow(statusLine, false);
         }
         out.println(theme.accent("╰" + "─".repeat(PANEL_WIDTH - 2) + "╯"));
+    }
+
+    private void printBoxRow(String content, boolean brandBorder) {
+        String border = brandBorder ? theme.brand("│") : theme.accent("│");
+        int innerWidth = PANEL_WIDTH - 4; // 2 border chars + 2 side padding spaces
+        int visibleLen = visibleLength(content);
+        if (visibleLen <= innerWidth) {
+            out.println(border + "  " + content + " ".repeat(innerWidth - visibleLen) + border);
+        } else {
+            out.println(border + "  " + content);
+        }
+    }
+
+    private int visibleLength(String text) {
+        if (text == null) {
+            return 0;
+        }
+        return ANSI_ESCAPE.matcher(text).replaceAll("").length();
     }
 
     public void printSectionTitle(String title) {
@@ -154,20 +172,20 @@ public final class ConsoleIO {
             return;
         }
         printDivider();
-        printf("  %-4s %-26s %-10s %-6s %-10s %-7s %-6s%n",
+        printf("  %-5s %-30s %-12s %-7s %-8s %-8s %-6s%n",
                 "#", "Title", "Genre", "IMDb", "Rating", "Views", "Year");
         printDivider();
         for (int i = 0; i < movies.size(); i++) {
             Movie m = movies.get(i);
             boolean saved = watchlistIds != null && watchlistIds.contains(m.getId());
             String titlePrefix = saved ? "★ " : "";
-            String title = ConsoleTheme.truncate(titlePrefix + m.getTitle(), 25);
+            String title = ConsoleTheme.truncate(titlePrefix + m.getTitle(), 29);
             String year = m.getReleaseDate() != null ? String.valueOf(m.getReleaseDate().getYear()) : "----";
             String ratingDisplay = m.getRatingCount() > 0 ? String.format("%.1f/5", m.getUserRating()) : "  -- ";
-            printf("  %-4s %-26s %-10s %-6.1f %-10s %-7d %-6s%n",
+            printf("  %-5s %-30s %-12s %-7.1f %-8s %-8d %-6s%n",
                     "[" + (i + 1) + "]",
                     title,
-                    ConsoleTheme.truncate(m.getGenre(), 10),
+                    ConsoleTheme.truncate(m.getGenre(), 11),
                     m.getImdbScore(),
                     ratingDisplay,
                     m.getViews(),
@@ -184,39 +202,39 @@ public final class ConsoleIO {
         out.println(theme.accent("╭" + "─".repeat(PANEL_WIDTH - 2) + "╮"));
         String year = movie.getReleaseDate() != null ? String.valueOf(movie.getReleaseDate().getYear()) : "N/A";
         String badge = inWatchlist ? "  " + theme.badge("IN WATCHLIST") : "";
-        out.println(theme.accent("│") + "  " + theme.highlight(movie.getTitle())
-                + theme.dim(" (" + year + ")  ·  " + movie.getId()) + badge);
-        out.println(theme.accent("│") + "  " + theme.accent(movie.getGenre())
+        printBoxRow(theme.highlight(movie.getTitle())
+                + theme.dim(" (" + year + ")  ·  " + movie.getId()) + badge, false);
+        printBoxRow(theme.accent(movie.getGenre())
                 + theme.dim("  ·  ") + String.format("%.0f min", movie.getDurationMinutes())
                 + theme.dim("  ·  ") + movie.getCountry()
-                + theme.dim("  ·  IMDb ") + theme.gold("★ " + String.format("%.1f/10", movie.getImdbScore())));
+                + theme.dim("  ·  IMDb ") + theme.gold("★ " + String.format("%.1f/10", movie.getImdbScore())), false);
         out.println(theme.accent("├" + "─".repeat(PANEL_WIDTH - 2) + "┤"));
 
         String userRating = movie.getRatingCount() > 0
                 ? theme.starRating(movie.getUserRating()) + theme.dim(" (" + movie.getRatingCount() + " ratings)")
                 : theme.dim("No user ratings yet");
-        out.println(theme.accent("│") + String.format("  %-14s %s", "User Rating:", userRating));
-        out.println(theme.accent("│") + String.format("  %-14s %,d views", "Popularity:", movie.getViews()));
-        out.println(theme.accent("│") + String.format("  %-14s %s", "Released:", movie.getReleaseDate()));
+        printBoxRow(String.format("%-14s %s", "User Rating:", userRating), false);
+        printBoxRow(String.format("%-14s %,d views", "Popularity:", movie.getViews()), false);
+        printBoxRow(String.format("%-14s %s", "Released:", movie.getReleaseDate()), false);
 
         Director director = movie.getDirector();
         String dirText = director != null
                 ? director.getFullName() + " (" + director.getNationality() + ")"
                 : "Unknown";
-        out.println(theme.accent("│") + String.format("  %-14s %s", "Director:", dirText));
+        printBoxRow(String.format("%-14s %s", "Director:", dirText), false);
 
         String castText = movie.getCast().isEmpty()
                 ? "N/A"
                 : movie.getCast().stream().map(CastMember::getFullName).collect(Collectors.joining(", "));
-        out.println(theme.accent("│") + String.format("  %-14s %s", "Cast:", castText));
+        printBoxRow(String.format("%-14s %s", "Cast:", castText), false);
 
         String langsText = movie.getLanguages().isEmpty()
                 ? "N/A"
                 : movie.getLanguages().stream().map(Language::formatted).collect(Collectors.joining(", "));
-        out.println(theme.accent("│") + String.format("  %-14s %s", "Languages:", langsText));
+        printBoxRow(String.format("%-14s %s", "Languages:", langsText), false);
 
-        out.println(theme.accent("│") + String.format("  %-14s Budget $%,.0f  ·  Box Office $%,.0f  ·  Net $%,.0f",
-                "Financials:", movie.getBudget(), movie.getRevenue(), movie.getProfitability()));
+        printBoxRow(String.format("%-14s Budget $%,.0f · Box Office $%,.0f · Net $%,.0f",
+                "Financials:", movie.getBudget(), movie.getRevenue(), movie.getProfitability()), false);
         out.println(theme.accent("╰" + "─".repeat(PANEL_WIDTH - 2) + "╯"));
     }
 

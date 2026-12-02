@@ -11,15 +11,19 @@ import com.watchit.service.MovieService;
 import com.watchit.service.SeriesService;
 import com.watchit.service.WatchService;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
- * Interactive menu controller for authenticated standard Users.
+ * Streamlined User Home hub connecting Discover, Smart Search, Personal Library,
+ * Subscription & Billing, and Account Settings into cohesive, dead-end-free flows.
  */
 public final class UserMenuController {
     private static final int RECENT_DAYS_WINDOW = 10;
-    private static final int DEFAULT_RECOMMENDATION_LIMIT = 5;
+    private static final int DEFAULT_RECOMMENDATION_LIMIT = 6;
 
     private final ConsoleIO io;
     private final AuthService authService;
@@ -27,6 +31,7 @@ public final class UserMenuController {
     private final SeriesService seriesService;
     private final DiscoveryService discoveryService;
     private final WatchService watchService;
+    private final MovieExplorerController movieExplorer;
     private final SubscriptionMenuController subscriptionMenuController;
 
     public UserMenuController(
@@ -36,6 +41,7 @@ public final class UserMenuController {
             SeriesService seriesService,
             DiscoveryService discoveryService,
             WatchService watchService,
+            MovieExplorerController movieExplorer,
             SubscriptionMenuController subscriptionMenuController
     ) {
         this.io = Objects.requireNonNull(io);
@@ -44,125 +50,185 @@ public final class UserMenuController {
         this.seriesService = Objects.requireNonNull(seriesService);
         this.discoveryService = Objects.requireNonNull(discoveryService);
         this.watchService = Objects.requireNonNull(watchService);
+        this.movieExplorer = Objects.requireNonNull(movieExplorer);
         this.subscriptionMenuController = Objects.requireNonNull(subscriptionMenuController);
     }
 
     public void showMenu(User loggedInUser) {
         String userId = loggedInUser.getId();
-        io.printHeader("Welcome back, " + loggedInUser.getFullName() + " (" + loggedInUser.getId() + ")");
-        subscriptionMenuController.printStatusBanner(userId);
 
         while (true) {
             User currentUser = authService.getUserById(userId);
-            io.printHeader("User Menu [" + currentUser.getUsername() + "]");
-            io.println("1.  View Personalized Recommendations");
-            io.println("2.  Browse All Movies & Inspect Details");
-            io.println("3.  Recently Released Movies (Last " + RECENT_DAYS_WINDOW + " Days)");
-            io.println("4.  Search Movies");
-            io.println("5.  Sort Movies");
-            io.println("6.  Watch a Movie");
-            io.println("7.  View Watch History");
-            io.println("8.  Manage To-Watch List");
-            io.println("9.  Browse Movie Series");
-            io.println("10. Manage Subscription & Billing");
-            io.println("11. Account Settings");
-            io.println("0.  Log Out");
+            int watchlistCount = currentUser.getToWatchMovieIds().size();
+            int historyCount = watchService.getWatchHistory(userId).size();
 
-            int choice = io.readIntInRange("Select an option: ", 0, 11);
+            io.printScreenHeader("Home", subscriptionMenuController.formatCompactStatusBar(currentUser));
+            subscriptionMenuController.printNotifications(userId);
+
+            io.println();
+            io.printMenuOption("1", "Discover & Browse", "For You, All Movies, New Releases, Sort & Series");
+            io.printMenuOption("2", "Search Catalog", "Find by title, genre, director, actor, or language");
+            io.printMenuOption("3", "My Library", "Watchlist (" + watchlistCount + ") & Watch History (" + historyCount + ")");
+            io.printMenuOption("4", "Subscription & Billing", "Plans, checkout, quota & payment receipts");
+            io.printMenuOption("5", "Account Settings", "Profile, username, email & password");
+            io.printMenuOption("0", "Log Out", null);
+
+            io.println();
+            int choice = io.readIntInRange("  Choose option: ", 0, 5);
             try {
                 switch (choice) {
-                    case 1 -> showRecommendations(userId);
-                    case 2 -> browseMovies();
-                    case 3 -> showRecentMovies();
-                    case 4 -> searchMovies();
-                    case 5 -> sortMovies();
-                    case 6 -> watchMovie(userId);
-                    case 7 -> showWatchHistory(userId);
-                    case 8 -> manageToWatchList(userId);
-                    case 9 -> browseSeries();
-                    case 10 -> subscriptionMenuController.showMenu(currentUser);
-                    case 11 -> settingsMenu(userId);
+                    case 1 -> discoverHub(userId);
+                    case 2 -> searchFlow(userId);
+                    case 3 -> libraryHub(userId);
+                    case 4 -> subscriptionMenuController.showMenu(currentUser);
+                    case 5 -> settingsMenu(userId);
                     case 0 -> {
-                        io.printSuccess("Logged out.");
+                        io.printSuccess("Signed out of " + currentUser.getUsername() + ".");
                         return;
                     }
                 }
+            } catch (ConsoleIO.FormCancelledException e) {
+                io.printInfo("Cancelled.");
             } catch (WatchItException ex) {
                 io.printError(ex.getMessage());
             }
         }
     }
 
-    private void showRecommendations(String userId) {
-        DiscoveryService.RecommendationResult result =
+    private void discoverHub(String userId) {
+        while (true) {
+            User user = authService.getUserById(userId);
+            io.printScreenHeader("Home › Discover", subscriptionMenuController.formatCompactStatusBar(user));
+
+            io.println();
+            io.printMenuOption("1", "★ Recommended For You", "Tailored to your genres, directors & cast");
+            io.printMenuOption("2", "Browse All Movies", movieService.listAllMovies().size() + " titles in catalog");
+            io.printMenuOption("3", "New Releases", "Dropped in the last " + RECENT_DAYS_WINDOW + " days");
+            io.printMenuOption("4", "Sort Catalog", "Order by rating, IMDb, views, date, or title");
+            io.printMenuOption("5", "Series & Collections", seriesService.listAllSeries().size() + " curated series");
+            io.printMenuOption("0", "← Back to Home", null);
+
+            io.println();
+            int choice = io.readIntInRange("  Choose option: ", 0, 5);
+            try {
+                switch (choice) {
+                    case 1 -> openRecommendations(userId);
+                    case 2 -> movieExplorer.browseList(
+                            userId, "Home › Discover › All Movies",
+                            "Pick any movie to inspect details, stream, or save to your watchlist.",
+                            movieService::listAllMovies);
+                    case 3 -> movieExplorer.browseList(
+                            userId, "Home › Discover › New Releases",
+                            "Movies released in the last " + RECENT_DAYS_WINDOW + " days.",
+                            () -> movieService.getRecentlyReleasedMovies(RECENT_DAYS_WINDOW));
+                    case 4 -> sortFlow(userId);
+                    case 5 -> browseSeriesFlow(userId);
+                    case 0 -> {
+                        return;
+                    }
+                }
+            } catch (ConsoleIO.FormCancelledException e) {
+                io.printInfo("Cancelled.");
+            } catch (WatchItException ex) {
+                io.printError(ex.getMessage());
+            }
+        }
+    }
+
+    private void openRecommendations(String userId) {
+        DiscoveryService.RecommendationResult preview =
                 discoveryService.recommendForUser(userId, DEFAULT_RECOMMENDATION_LIMIT);
-        if (result.fallbackPopular()) {
-            io.println("Top Picks for You (based on popular & highest-rated titles):");
-        } else {
-            io.println("Recommended for You (based on your watch history):");
-        }
-        io.printMovieTable(result.movies());
+        String subtitle = preview.fallbackPopular()
+                ? "Top-rated picks to get you started (watch & rate movies to personalize)."
+                : "Personalized based on your watch history — already-watched titles excluded.";
+
+        movieExplorer.browseList(
+                userId,
+                "Home › Discover › For You",
+                subtitle,
+                () -> discoveryService.recommendForUser(userId, DEFAULT_RECOMMENDATION_LIMIT).movies()
+        );
     }
 
-    private void browseMovies() {
-        List<Movie> movies = movieService.listAllMovies();
-        io.printMovieTable(movies);
-        if (movies.isEmpty()) {
-            return;
-        }
-        String query = io.readOptional("Enter a Movie ID or Title to view full details (or press Enter to go back): ");
-        if (query != null) {
-            movieService.findByIdOrTitle(query)
-                    .ifPresentOrElse(io::printMovieDetails, () -> io.printWarning("Movie not found: " + query));
+    private void searchFlow(String userId) {
+        while (true) {
+            User user = authService.getUserById(userId);
+            io.printScreenHeader("Home › Search", subscriptionMenuController.formatCompactStatusBar(user));
+
+            io.println();
+            io.printMenuOption("1", "Smart Search (All Fields)", "Matches title, genre, director, actor, or language");
+            io.printMenuOption("2", "Search by Title", null);
+            io.printMenuOption("3", "Search by Genre", null);
+            io.printMenuOption("4", "Search by Director", null);
+            io.printMenuOption("5", "Search by Actor / Cast", null);
+            io.printMenuOption("6", "Search by Language", null);
+            io.printMenuOption("0", "← Back to Home", null);
+
+            io.println();
+            int filter = io.readIntInRange("  Choose search mode: ", 0, 6);
+            if (filter == 0) {
+                return;
+            }
+            String query = io.readCancelableNonBlank("  Search query (or 'cancel'): ");
+            String label = switch (filter) {
+                case 1 -> "Smart Search: \"" + query + "\"";
+                case 2 -> "Title: \"" + query + "\"";
+                case 3 -> "Genre: \"" + query + "\"";
+                case 4 -> "Director: \"" + query + "\"";
+                case 5 -> "Actor: \"" + query + "\"";
+                default -> "Language: \"" + query + "\"";
+            };
+
+            movieExplorer.browseList(
+                    userId,
+                    "Home › Search › " + label,
+                    "Showing matches for \"" + query + "\".",
+                    () -> runSearch(filter, query)
+            );
         }
     }
 
-    private void showRecentMovies() {
-        List<Movie> recent = movieService.getRecentlyReleasedMovies(RECENT_DAYS_WINDOW);
-        io.println("Movies released in the last " + RECENT_DAYS_WINDOW + " days:");
-        io.printMovieTable(recent);
-    }
-
-    private void searchMovies() {
-        io.println("Search by:");
-        io.println("1. Title");
-        io.println("2. Genre");
-        io.println("3. Director");
-        io.println("4. Actor / Cast");
-        io.println("5. Language");
-        io.println("0. Back");
-
-        int option = io.readIntInRange("Select search filter: ", 0, 5);
-        if (option == 0) {
-            return;
-        }
-        String query = io.readNonBlank("Search term: ");
-        List<Movie> results = switch (option) {
-            case 1 -> discoveryService.searchByTitle(query);
-            case 2 -> discoveryService.searchByGenre(query);
-            case 3 -> discoveryService.searchByDirector(query);
-            case 4 -> discoveryService.searchByActor(query);
-            case 5 -> discoveryService.searchByLanguage(query);
-            default -> List.of();
+    private List<Movie> runSearch(int filter, String query) {
+        return switch (filter) {
+            case 1 -> smartSearch(query);
+            case 2 -> discoveryService.searchByTitle(query);
+            case 3 -> discoveryService.searchByGenre(query);
+            case 4 -> discoveryService.searchByDirector(query);
+            case 5 -> discoveryService.searchByActor(query);
+            default -> discoveryService.searchByLanguage(query);
         };
-        io.printMovieTable(results);
     }
 
-    private void sortMovies() {
-        io.println("Sort by:");
-        io.println("1. User Rating");
-        io.println("2. IMDb Score");
-        io.println("3. Views");
-        io.println("4. Release Date");
-        io.println("5. Title");
-        io.println("0. Back");
+    private List<Movie> smartSearch(String query) {
+        Map<String, Movie> merged = new LinkedHashMap<>();
+        for (Movie m : discoveryService.searchByTitle(query)) merged.putIfAbsent(m.getId(), m);
+        for (Movie m : discoveryService.searchByGenre(query)) merged.putIfAbsent(m.getId(), m);
+        for (Movie m : discoveryService.searchByDirector(query)) merged.putIfAbsent(m.getId(), m);
+        for (Movie m : discoveryService.searchByActor(query)) merged.putIfAbsent(m.getId(), m);
+        for (Movie m : discoveryService.searchByLanguage(query)) merged.putIfAbsent(m.getId(), m);
+        return new ArrayList<>(merged.values());
+    }
 
-        int fieldChoice = io.readIntInRange("Select sort field: ", 0, 5);
+    private void sortFlow(String userId) {
+        User user = authService.getUserById(userId);
+        io.printScreenHeader("Home › Discover › Sort", subscriptionMenuController.formatCompactStatusBar(user));
+
+        io.println();
+        io.printMenuOption("1", "User Rating", null);
+        io.printMenuOption("2", "IMDb Score", null);
+        io.printMenuOption("3", "Most / Least Viewed", null);
+        io.printMenuOption("4", "Release Date", null);
+        io.printMenuOption("5", "Title (A–Z / Z–A)", null);
+        io.printMenuOption("0", "← Back", null);
+
+        int fieldChoice = io.readIntInRange("\n  Sort by: ", 0, 5);
         if (fieldChoice == 0) {
             return;
         }
-        io.println("Order: [1] High to Low (DESC)  [2] Low to High (ASC)");
-        int dirChoice = io.readIntInRange("Select order: ", 1, 2);
+        io.println();
+        io.printMenuOption("1", "High to Low (DESC)", null);
+        io.printMenuOption("2", "Low to High (ASC)", null);
+        int dirChoice = io.readIntInRange("\n  Direction: ", 1, 2);
 
         DiscoveryService.MovieSortBy sortBy = switch (fieldChoice) {
             case 1 -> DiscoveryService.MovieSortBy.USER_RATING;
@@ -175,134 +241,166 @@ public final class UserMenuController {
                 ? DiscoveryService.SortDirection.DESC
                 : DiscoveryService.SortDirection.ASC;
 
-        io.printMovieTable(discoveryService.sortMovies(sortBy, direction));
+        movieExplorer.browseList(
+                userId,
+                "Home › Discover › Sorted (" + sortBy + " " + direction + ")",
+                null,
+                () -> discoveryService.sortMovies(sortBy, direction)
+        );
     }
 
-    private void watchMovie(String userId) {
-        io.printMovieTable(movieService.listAllMovies());
-        String movieQuery = io.readNonBlank("Enter Movie ID or Title to watch: ");
-        Integer rating = io.readOptionalInt("Optional rating (1-5, press Enter to skip): ", 1, 5);
-
-        WatchService.WatchResult result = watchService.watchMovie(userId, movieQuery, rating);
-        io.printSuccess("Now playing '" + result.movie().getTitle() + "'! Watch recorded (" + result.record().id() + ").");
-        io.printf("Monthly usage: %d watched, %d remaining.%n",
-                result.moviesWatchedThisCycle(), result.moviesRemaining());
-        if (result.reminderMessage() != null) {
-            io.printWarning(result.reminderMessage());
-        }
-    }
-
-    private void showWatchHistory(String userId) {
-        List<WatchRecord> history = watchService.getWatchHistory(userId);
-        if (history.isEmpty()) {
-            io.println("You have not watched any movies yet.");
-            return;
-        }
-        io.printDivider();
-        io.printf("%-12s %-28s %-14s %-10s%n", "Record ID", "Movie", "Watched Date", "Rating");
-        io.printDivider();
-        for (WatchRecord record : history) {
-            io.printf("%-12s %-28s %-14s %-10s%n",
-                    record.id(),
-                    record.movieTitle(),
-                    record.watchedAt(),
-                    record.rating() != null ? record.rating() + " / 5" : "Unrated");
-        }
-        io.printDivider();
-    }
-
-    private void manageToWatchList(String userId) {
+    private void browseSeriesFlow(String userId) {
         while (true) {
-            io.printHeader("To-Watch List");
-            List<Movie> list = watchService.getToWatchList(userId);
-            io.printMovieTable(list);
-            io.println("1. Add Movie to To-Watch List");
-            io.println("2. Remove Movie from To-Watch List");
-            io.println("0. Back");
+            User user = authService.getUserById(userId);
+            List<Series> seriesList = seriesService.listAllSeries();
+            io.printScreenHeader("Home › Discover › Series", subscriptionMenuController.formatCompactStatusBar(user));
 
-            int choice = io.readIntInRange("Select an option: ", 0, 2);
-            try {
-                switch (choice) {
-                    case 1 -> {
-                        io.printMovieTable(movieService.listAllMovies());
-                        String query = io.readNonBlank("Enter Movie ID or Title to add: ");
-                        Movie added = watchService.addToWatchList(userId, query);
-                        io.printSuccess("Added '" + added.getTitle() + "' to your To-Watch list.");
-                    }
-                    case 2 -> {
-                        String query = io.readNonBlank("Enter Movie ID or Title to remove: ");
-                        boolean removed = watchService.removeFromWatchList(userId, query);
-                        if (removed) {
-                            io.printSuccess("Removed from your To-Watch list.");
-                        } else {
-                            io.printWarning("That movie was not in your To-Watch list.");
-                        }
-                    }
-                    case 0 -> {
-                        return;
-                    }
+            if (seriesList.isEmpty()) {
+                io.printInfo("No movie series available yet.");
+                io.pause();
+                return;
+            }
+            io.printDivider();
+            io.printf("  %-4s %-30s %-12s %-8s%n", "#", "Series", "Released", "Movies");
+            io.printDivider();
+            for (int i = 0; i < seriesList.size(); i++) {
+                Series s = seriesList.get(i);
+                io.printf("  %-4s %-30s %-12s %-8d%n",
+                        "[" + (i + 1) + "]",
+                        ConsoleTheme.truncate(s.getName(), 29),
+                        s.getReleaseDate(),
+                        s.getMovieCount());
+            }
+            io.printDivider();
+
+            int pick = io.readIntInRange(
+                    "\n  Select series [1-" + seriesList.size() + "] to view movies, or [0] Back: ",
+                    0, seriesList.size());
+            if (pick == 0) {
+                return;
+            }
+            Series chosen = seriesList.get(pick - 1);
+            movieExplorer.browseList(
+                    userId,
+                    "Home › Discover › Series › " + chosen.getName(),
+                    chosen.getDescription(),
+                    () -> seriesService.getSeriesDetails(chosen.getId()).movies()
+            );
+        }
+    }
+
+    private void libraryHub(String userId) {
+        while (true) {
+            User user = authService.getUserById(userId);
+            List<Movie> watchlist = watchService.getToWatchList(userId);
+            List<WatchRecord> history = watchService.getWatchHistory(userId);
+
+            io.printScreenHeader("Home › My Library", subscriptionMenuController.formatCompactStatusBar(user));
+            io.println();
+            io.printMenuOption("1", "My Watchlist (" + watchlist.size() + ")",
+                    "Pick any saved title to play or remove");
+            io.printMenuOption("2", "Watch History (" + history.size() + ")",
+                    "Review past watches & ratings or rewatch");
+            io.printMenuOption("0", "← Back to Home", null);
+
+            io.println();
+            int choice = io.readIntInRange("  Choose option: ", 0, 2);
+            switch (choice) {
+                case 1 -> movieExplorer.browseList(
+                        userId,
+                        "Home › My Library › Watchlist",
+                        "Saved movies waiting for you — selecting a title lets you play or remove it.",
+                        () -> watchService.getToWatchList(userId));
+                case 2 -> showWatchHistory(userId);
+                case 0 -> {
+                    return;
                 }
-            } catch (WatchItException ex) {
-                io.printError(ex.getMessage());
             }
         }
     }
 
-    private void browseSeries() {
-        List<Series> seriesList = seriesService.listAllSeries();
-        if (seriesList.isEmpty()) {
-            io.println("No movie series available.");
-            return;
-        }
-        io.printDivider();
-        io.printf("%-10s %-30s %-12s %-10s%n", "ID", "Series Name", "Released", "Movies");
-        io.printDivider();
-        for (Series series : seriesList) {
-            io.printf("%-10s %-30s %-12s %-10d%n",
-                    series.getId(), series.getName(), series.getReleaseDate(), series.getMovieCount());
-        }
-        io.printDivider();
+    private void showWatchHistory(String userId) {
+        while (true) {
+            User user = authService.getUserById(userId);
+            List<WatchRecord> history = watchService.getWatchHistory(userId);
+            io.printScreenHeader("Home › My Library › Watch History", subscriptionMenuController.formatCompactStatusBar(user));
 
-        String seriesId = io.readOptional("Enter Series ID to inspect movies (or press Enter to go back): ");
-        if (seriesId != null) {
-            SeriesService.SeriesDetails details = seriesService.getSeriesDetails(seriesId);
-            io.println("Series: " + details.series().getName());
-            io.println("Description: " + details.series().getDescription());
-            io.printMovieTable(details.movies());
+            if (history.isEmpty()) {
+                io.printInfo("You haven't watched any movies yet. Explore Discover to stream your first title!");
+                io.pause();
+                return;
+            }
+
+            io.printDivider();
+            io.printf("  %-4s %-28s %-14s %-16s%n", "#", "Movie", "Watched On", "Your Rating");
+            io.printDivider();
+            for (int i = 0; i < history.size(); i++) {
+                WatchRecord rec = history.get(i);
+                String rateText = rec.rating() != null
+                        ? io.theme().starRating(rec.rating())
+                        : io.theme().dim("Unrated");
+                io.printf("  %-4s %-28s %-14s %s%n",
+                        "[" + (i + 1) + "]",
+                        ConsoleTheme.truncate(rec.movieTitle(), 27),
+                        rec.watchedAt(),
+                        rateText);
+            }
+            io.printDivider();
+
+            int pick = io.readIntInRange(
+                    "\n  Select entry [1-" + history.size() + "] to inspect/rewatch, or [0] Back: ",
+                    0, history.size());
+            if (pick == 0) {
+                return;
+            }
+            WatchRecord chosen = history.get(pick - 1);
+            movieExplorer.openMovieDetail(userId, chosen.movieId(), "Home › My Library › History");
         }
     }
 
     private void settingsMenu(String userId) {
         while (true) {
-            io.printHeader("Account Settings");
-            io.println("1. Change Password");
-            io.println("2. Change Username");
-            io.println("3. Change Email");
-            io.println("0. Back");
+            User user = authService.getUserById(userId);
+            io.printScreenHeader("Home › Account Settings", subscriptionMenuController.formatCompactStatusBar(user));
 
-            int choice = io.readIntInRange("Select an option: ", 0, 3);
+            io.println();
+            io.printf("  %-14s %s (%s)%n", "Account:", user.getFullName(), user.getId());
+            io.printf("  %-14s %s%n", "Username:", user.getUsername());
+            io.printf("  %-14s %s%n", "Email:", user.getEmail());
+            io.printDivider();
+
+            io.println();
+            io.printMenuOption("1", "Change Password", null);
+            io.printMenuOption("2", "Change Username", null);
+            io.printMenuOption("3", "Change Email", null);
+            io.printMenuOption("0", "← Back to Home", null);
+
+            io.println();
+            int choice = io.readIntInRange("  Choose option: ", 0, 3);
             try {
                 switch (choice) {
                     case 1 -> {
-                        String current = io.readNonBlank("Current password: ");
-                        String updated = io.readNonBlank("New password (8+ chars, 1 uppercase, 1 special char): ");
+                        String current = io.readCancelablePassword("  Current password (or 'cancel'): ");
+                        String updated = io.readCancelablePassword("  New password (8+ chars, 1 uppercase, 1 special): ");
                         authService.updatePassword(userId, current, updated);
-                        io.printSuccess("Password updated successfully.");
+                        io.printSuccess("Password updated.");
                     }
                     case 2 -> {
-                        String newUsername = io.readNonBlank("New username: ");
+                        String newUsername = io.readCancelableNonBlank("  New username (or 'cancel'): ");
                         authService.updateUsername(userId, newUsername);
-                        io.printSuccess("Username updated successfully.");
+                        io.printSuccess("Username changed to '" + newUsername + "'.");
                     }
                     case 3 -> {
-                        String newEmail = io.readNonBlank("New email (@watchit.com): ");
+                        String newEmail = io.readCancelableNonBlank("  New email (@watchit.com, or 'cancel'): ");
                         authService.updateEmail(userId, newEmail);
-                        io.printSuccess("Email updated successfully.");
+                        io.printSuccess("Email updated to '" + newEmail + "'.");
                     }
                     case 0 -> {
                         return;
                     }
                 }
+            } catch (ConsoleIO.FormCancelledException e) {
+                io.printInfo("Cancelled.");
             } catch (WatchItException ex) {
                 io.printError(ex.getMessage());
             }
