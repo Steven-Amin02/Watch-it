@@ -92,14 +92,16 @@ public final class AdminMenuController {
     // ------------------------------------------------------------------
 
     private void analyticsHub(Admin admin) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             AdminAnalyticsService.PlatformStats stats = analyticsService.getPlatformStats();
-            io.printScreenHeader("Admin › Dashboard & Analytics", formatKpiBar(admin, stats));
+            io.printScreenHeader("Admin" + c + "Dashboard & Analytics", formatKpiBar(admin, stats));
             printPlatformOverview(stats);
 
             io.println();
             io.printMenuOption("1", "View User Engagement Report", "Browse all users & drill into individual stats");
-            io.printMenuOption("0", "← Back to Admin Console", null);
+            io.printMenuOption("0", s.back() + " Back to Admin Console", null);
 
             int choice = io.readIntInRange("\n  Choose option: ", 0, 1);
             if (choice == 0) {
@@ -111,12 +113,16 @@ public final class AdminMenuController {
 
     private void printPlatformOverview(AdminAnalyticsService.PlatformStats stats) {
         ConsoleTheme t = io.theme();
+        ConsoleSymbols s = io.symbols();
+        String sep = " " + s.dot() + " ";
         io.println();
-        io.printf("  %-22s %d %s · %d %s%n", "Accounts:",
+        io.printf("  %-22s %d %s%s%d %s%n", "Accounts:",
                 stats.totalUsers(), stats.totalUsers() == 1 ? "user" : "users",
+                sep,
                 stats.totalAdmins(), stats.totalAdmins() == 1 ? "admin" : "admins");
-        io.printf("  %-22s %d %s · %d series%n", "Catalog:",
+        io.printf("  %-22s %d %s%s%d series%n", "Catalog:",
                 stats.totalMovies(), stats.totalMovies() == 1 ? "movie" : "movies",
+                sep,
                 stats.totalSeries());
         io.printf("  %-22s %,d total views (%d watch records)%n", "Streaming Volume:", stats.totalMovieViews(), stats.totalWatchRecords());
         io.printf("  %-22s %s%n", "Completed Revenue:", t.success(String.format("$%,.2f", stats.totalRevenue())));
@@ -142,9 +148,11 @@ public final class AdminMenuController {
     }
 
     private void userEngagementDrillDown(Admin admin) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             List<AdminAnalyticsService.UserStats> all = analyticsService.getAllUserStats();
-            io.printScreenHeader("Admin › Analytics › User Engagement",
+            io.printScreenHeader("Admin" + c + "Analytics" + c + "User Engagement",
                     formatKpiBar(admin, analyticsService.getPlatformStats()));
 
             if (all.isEmpty()) {
@@ -153,19 +161,19 @@ public final class AdminMenuController {
                 return;
             }
             io.printDivider();
-            io.printf("  %-4s %-15s %-10s %-8s %-10s %-12s %-10s%n",
+            io.printf("  %-5s %-15s %-10s %-8s %-10s %-12s %-10s%n",
                     "#", "Username", "Plan", "Watches", "Avg Rate", "Fav Genre", "Spend");
             io.printDivider();
             for (int i = 0; i < all.size(); i++) {
-                AdminAnalyticsService.UserStats s = all.get(i);
-                io.printf("  %-4s %-15s %-10s %-8d %-10s %-12s $%-9.2f%n",
+                AdminAnalyticsService.UserStats st = all.get(i);
+                io.printf("  %-5s %-15s %-10s %-8d %-10s %-12s $%-9.2f%n",
                         "[" + (i + 1) + "]",
-                        ConsoleTheme.truncate(s.user().getUsername(), 14),
-                        s.currentTier().getDisplayName(),
-                        s.totalWatches(),
-                        s.averageRatingGiven() != null ? String.format("%.2f/5", s.averageRatingGiven()) : "--",
-                        ConsoleTheme.truncate(s.favoriteGenre(), 11),
-                        s.totalSpend());
+                        io.theme().truncate(st.user().getUsername(), 14),
+                        st.currentTier().getDisplayName(),
+                        st.totalWatches(),
+                        st.averageRatingGiven() != null ? String.format("%.2f/5", st.averageRatingGiven()) : "--",
+                        io.theme().truncate(st.favoriteGenre(), 11),
+                        st.totalSpend());
             }
             io.printDivider();
 
@@ -185,9 +193,11 @@ public final class AdminMenuController {
     // ------------------------------------------------------------------
 
     private void manageMoviesHub(Admin admin) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             List<Movie> movies = movieService.listAllMovies();
-            io.printScreenHeader("Admin › Manage Movies", formatKpiBar(admin, analyticsService.getPlatformStats()));
+            io.printScreenHeader("Admin" + c + "Manage Movies", formatKpiBar(admin, analyticsService.getPlatformStats()));
             io.printNumberedMovieTable(movies, null);
 
             io.println();
@@ -195,7 +205,7 @@ public final class AdminMenuController {
             if (!movies.isEmpty()) {
                 io.printInfo("Or enter a row number [1-" + movies.size() + "] to edit, add cast/languages, or delete.");
             }
-            io.printMenuOption("0", "← Back to Admin Console", null);
+            io.printMenuOption("0", s.back() + " Back to Admin Console", null);
 
             String raw = io.readLine("\n  Selection: ");
             if (raw.equals("0")) {
@@ -221,9 +231,11 @@ public final class AdminMenuController {
     }
 
     private void manageSingleMovie(Admin admin, String movieId) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             Movie movie = movieService.getMovieById(movieId);
-            io.printScreenHeader("Admin › Movies › " + movie.getTitle(),
+            io.printScreenHeader("Admin" + c + "Movies" + c + movie.getTitle(),
                     formatKpiBar(admin, analyticsService.getPlatformStats()));
             io.printMovieDetailCard(movie, false);
 
@@ -232,7 +244,7 @@ public final class AdminMenuController {
             io.printMenuOption("2", "Add Language", null);
             io.printMenuOption("3", "Add Cast Member", null);
             io.printMenuOption("4", "Delete Movie", "Permanently remove from catalog");
-            io.printMenuOption("0", "← Back to Movies", null);
+            io.printMenuOption("0", s.back() + " Back to Movies", null);
 
             int choice = io.readIntInRange("\n  Choose action: ", 0, 4);
             try {
@@ -337,23 +349,25 @@ public final class AdminMenuController {
     // ------------------------------------------------------------------
 
     private void manageSeriesHub(Admin admin) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             List<Series> allSeries = seriesService.listAllSeries();
-            io.printScreenHeader("Admin › Manage Series", formatKpiBar(admin, analyticsService.getPlatformStats()));
+            io.printScreenHeader("Admin" + c + "Manage Series", formatKpiBar(admin, analyticsService.getPlatformStats()));
 
             if (allSeries.isEmpty()) {
                 io.printInfo("No series created yet.");
             } else {
                 io.printDivider();
-                io.printf("  %-4s %-30s %-12s %-8s%n", "#", "Series Name", "Released", "Movies");
+                io.printf("  %-5s %-30s %-12s %-8s%n", "#", "Series Name", "Released", "Movies");
                 io.printDivider();
                 for (int i = 0; i < allSeries.size(); i++) {
-                    Series s = allSeries.get(i);
-                    io.printf("  %-4s %-30s %-12s %-8d%n",
+                    Series ser = allSeries.get(i);
+                    io.printf("  %-5s %-30s %-12s %-8d%n",
                             "[" + (i + 1) + "]",
-                            ConsoleTheme.truncate(s.getName(), 29),
-                            s.getReleaseDate(),
-                            s.getMovieCount());
+                            io.theme().truncate(ser.getName(), 29),
+                            ser.getReleaseDate(),
+                            ser.getMovieCount());
                 }
                 io.printDivider();
             }
@@ -363,7 +377,7 @@ public final class AdminMenuController {
             if (!allSeries.isEmpty()) {
                 io.printInfo("Or enter [1-" + allSeries.size() + "] to manage movies in a series.");
             }
-            io.printMenuOption("0", "← Back to Admin Console", null);
+            io.printMenuOption("0", s.back() + " Back to Admin Console", null);
 
             String raw = io.readLine("\n  Selection: ");
             if (raw.equals("0")) {
@@ -393,9 +407,11 @@ public final class AdminMenuController {
     }
 
     private void manageSingleSeries(Admin admin, String seriesId) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             SeriesService.SeriesDetails details = seriesService.getSeriesDetails(seriesId);
-            io.printScreenHeader("Admin › Series › " + details.series().getName(),
+            io.printScreenHeader("Admin" + c + "Series" + c + details.series().getName(),
                     formatKpiBar(admin, analyticsService.getPlatformStats()));
             io.printInfo(details.series().getDescription());
             io.printNumberedMovieTable(details.movies(), null);
@@ -403,10 +419,10 @@ public final class AdminMenuController {
             io.println();
             io.printMenuOption("1", "+ Add Movie to Series", "Pick from catalog by number");
             if (!details.movies().isEmpty()) {
-                io.printMenuOption("2", "− Remove Movie from Series", null);
+                io.printMenuOption("2", "- Remove Movie from Series", null);
             }
             io.printMenuOption("3", "Delete Series", null);
-            io.printMenuOption("0", "← Back to Series", null);
+            io.printMenuOption("0", s.back() + " Back to Series", null);
 
             int choice = io.readIntInRange("\n  Choose action: ", 0, 3);
             try {
@@ -456,25 +472,27 @@ public final class AdminMenuController {
     // ------------------------------------------------------------------
 
     private void manageUsersHub(Admin admin) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             List<User> users = authService.listAllUsers();
-            io.printScreenHeader("Admin › Manage Users", formatKpiBar(admin, analyticsService.getPlatformStats()));
+            io.printScreenHeader("Admin" + c + "Manage Users", formatKpiBar(admin, analyticsService.getPlatformStats()));
 
             if (users.isEmpty()) {
                 io.printInfo("No user accounts registered.");
             } else {
                 io.printDivider();
-                io.printf("  %-4s %-10s %-18s %-14s %-22s %-10s%n",
+                io.printf("  %-5s %-10s %-16s %-13s %-21s %-9s%n",
                         "#", "ID", "Name", "Username", "Email", "Plan");
                 io.printDivider();
                 for (int i = 0; i < users.size(); i++) {
                     User u = users.get(i);
-                    io.printf("  %-4s %-10s %-18s %-14s %-22s %-10s%n",
+                    io.printf("  %-5s %-10s %-16s %-13s %-21s %-9s%n",
                             "[" + (i + 1) + "]",
                             u.getId(),
-                            ConsoleTheme.truncate(u.getFullName(), 17),
-                            ConsoleTheme.truncate(u.getUsername(), 13),
-                            ConsoleTheme.truncate(u.getEmail(), 21),
+                            io.theme().truncate(u.getFullName(), 15),
+                            io.theme().truncate(u.getUsername(), 12),
+                            io.theme().truncate(u.getEmail(), 20),
                             u.getSubscription().getPlanTier().getDisplayName());
                 }
                 io.printDivider();
@@ -485,7 +503,7 @@ public final class AdminMenuController {
             if (!users.isEmpty()) {
                 io.printInfo("Or enter [1-" + users.size() + "] to view stats, edit, or delete a user.");
             }
-            io.printMenuOption("0", "← Back to Admin Console", null);
+            io.printMenuOption("0", s.back() + " Back to Admin Console", null);
 
             String raw = io.readLine("\n  Selection: ");
             if (raw.equals("0")) {
@@ -511,17 +529,19 @@ public final class AdminMenuController {
     }
 
     private void manageSingleUser(Admin admin, String userId) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
             AdminAnalyticsService.UserStats stats = analyticsService.getUserStats(userId);
             User user = stats.user();
-            io.printScreenHeader("Admin › Users › " + user.getUsername(),
+            io.printScreenHeader("Admin" + c + "Users" + c + user.getUsername(),
                     formatKpiBar(admin, analyticsService.getPlatformStats()));
             printUserStatsCard(stats);
 
             io.println();
             io.printMenuOption("1", "Modify User Details", "Name, username, email, or reset password");
             io.printMenuOption("2", "Delete User Account", "Permanently remove user");
-            io.printMenuOption("0", "← Back to Users", null);
+            io.printMenuOption("0", s.back() + " Back to Users", null);
 
             int choice = io.readIntInRange("\n  Choose action: ", 0, 2);
             try {
@@ -571,15 +591,17 @@ public final class AdminMenuController {
     // ------------------------------------------------------------------
 
     private void managePlansHub(Admin admin) {
+        ConsoleSymbols s = io.symbols();
+        String c = " " + s.crumb() + " ";
         while (true) {
-            io.printScreenHeader("Admin › Manage Plans", formatKpiBar(admin, analyticsService.getPlatformStats()));
+            io.printScreenHeader("Admin" + c + "Manage Plans", formatKpiBar(admin, analyticsService.getPlatformStats()));
             io.printPlansTable(subscriptionService.getAllPlans(), null);
 
             io.println();
             for (int i = 0; i < EDITABLE_TIERS.size(); i++) {
                 io.printMenuOption(String.valueOf(i + 1), "Edit " + EDITABLE_TIERS.get(i).getDisplayName() + " Plan", null);
             }
-            io.printMenuOption("0", "← Back to Admin Console", null);
+            io.printMenuOption("0", s.back() + " Back to Admin Console", null);
 
             int pick = io.readIntInRange("\n  Select plan to edit [0-3]: ", 0, 3);
             if (pick == 0) {
@@ -609,11 +631,13 @@ public final class AdminMenuController {
     }
 
     private void printUserStatsCard(AdminAnalyticsService.UserStats s) {
+        String sep = " " + io.symbols().dot() + " ";
         io.println();
         io.printf("  %-22s %s (%s)%n", "User:", s.user().getFullName(), s.user().getId());
-        io.printf("  %-22s %s  ·  %s%n", "Contact:", s.user().getUsername(), s.user().getEmail());
-        io.printf("  %-22s %s  ·  Quota %s%n", "Subscription:",
+        io.printf("  %-22s %s%s%s%n", "Contact:", s.user().getUsername(), sep, s.user().getEmail());
+        io.printf("  %-22s %s%sQuota %s%n", "Subscription:",
                 s.currentTier().getDisplayName(),
+                sep,
                 io.theme().progressBar(s.moviesWatchedThisCycle(), s.monthlyQuota(), 12));
         io.printf("  %-22s %d total (%d unique)%n", "Movies Watched:", s.totalWatches(), s.uniqueMoviesWatched());
         io.printf("  %-22s %s%n", "Average Rating:",
@@ -626,11 +650,12 @@ public final class AdminMenuController {
 
     private String formatKpiBar(Admin admin, AdminAnalyticsService.PlatformStats stats) {
         ConsoleTheme t = io.theme();
+        String pipe = t.dim(" " + io.symbols().pipe() + " ");
         return t.badge("ADMIN") + " " + t.highlight(admin.getUsername())
-                + t.dim("  │  Users: ") + stats.totalUsers()
-                + t.dim("  │  Movies: ") + stats.totalMovies()
-                + t.dim("  │  Views: ") + stats.totalMovieViews()
-                + t.dim("  │  Rev: ") + t.success(String.format("$%.2f", stats.totalRevenue()));
+                + pipe + t.dim("Users: ") + stats.totalUsers()
+                + pipe + t.dim("Movies: ") + stats.totalMovies()
+                + pipe + t.dim("Views: ") + stats.totalMovieViews()
+                + pipe + t.dim("Rev: ") + t.success(String.format("$%.2f", stats.totalRevenue()));
     }
 
     private Integer tryParseRange(String raw, int min, int max) {

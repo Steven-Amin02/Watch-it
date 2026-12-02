@@ -87,7 +87,7 @@ class WatchItCliEndToEndTest {
         assertTrue(transcript.contains("Finished 'Inception'"));
         assertTrue(transcript.contains("Subscriptions by Tier:"));
         assertTrue(transcript.contains("Goodbye!"));
-        assertFalse(transcript.contains("✕ "), "Clean session should produce no errors:\n" + transcript);
+        assertFalse(transcript.contains("[X] "), "Clean session should produce no errors:\n" + transcript);
     }
 
     @Test

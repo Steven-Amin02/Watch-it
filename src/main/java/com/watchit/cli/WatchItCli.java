@@ -44,7 +44,8 @@ public final class WatchItCli {
                 io.printMenuOption("2", "Create Account", "Register a new User or Admin account");
                 io.printMenuOption("0", "Exit", null);
                 io.println();
-                io.printInfo("Demo accounts (if seeded): alex / Watch@1234  ·  admin / Admin@1234");
+                String sep = " " + io.symbols().dot() + " ";
+                io.printInfo("Demo accounts (if seeded): alex / Watch@1234" + sep + "admin / Admin@1234");
 
                 int choice = io.readIntInRange("\n  Choose option: ", 0, 2);
                 try {
@@ -81,7 +82,7 @@ public final class WatchItCli {
      * Step-by-step live-validated registration so mistyping one field never wipes prior input.
      */
     private void handleSignUpWizard() {
-        io.printScreenHeader("Create Account", io.theme().dim("5 quick steps · type 'cancel' anytime to abort"));
+        io.printScreenHeader("Create Account", io.theme().dim("5 quick steps " + io.symbols().dot() + " type 'cancel' anytime to abort"));
 
         String firstName = promptValidated("  [1/5] First name: ",
                 val -> Validators.validatePersonName(val, "First name"));

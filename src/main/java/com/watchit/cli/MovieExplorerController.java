@@ -81,21 +81,22 @@ public final class MovieExplorerController {
      * Opens a rich movie detail view with inline Play, Watchlist toggle, and subscription recovery.
      */
     public void openMovieDetail(String userId, String movieId, String parentBreadcrumb) {
+        ConsoleSymbols s = io.symbols();
         while (true) {
             User user = authService.getUserById(userId);
             Movie movie = movieService.getMovieById(movieId);
             boolean inWatchlist = user.getToWatchMovieIds().contains(movie.getId());
 
-            io.printScreenHeader(parentBreadcrumb + " › " + movie.getTitle(),
+            io.printScreenHeader(parentBreadcrumb + " " + s.crumb() + " " + movie.getTitle(),
                     subscriptionMenuController.formatCompactStatusBar(user));
             io.printMovieDetailCard(movie, inWatchlist);
 
             io.println();
-            io.printMenuOption("1", "▶ Play Movie", "Stream now & optionally rate");
+            io.printMenuOption("1", s.play() + " Play Movie", "Stream now & optionally rate");
             io.printMenuOption("2",
-                    inWatchlist ? "− Remove from My Watchlist" : "+ Add to My Watchlist",
+                    inWatchlist ? "- Remove from My Watchlist" : "+ Add to My Watchlist",
                     inWatchlist ? "Currently saved in your watchlist" : "Save to watch later");
-            io.printMenuOption("0", "← Back", null);
+            io.printMenuOption("0", s.back() + " Back", null);
 
             io.println();
             int choice = io.readIntInRange("  Choose action: ", 0, 2);
@@ -151,14 +152,16 @@ public final class MovieExplorerController {
         }
 
         ConsoleTheme t = io.theme();
+        ConsoleSymbols s = io.symbols();
+        String sep = " " + s.dot() + " ";
         io.println();
-        io.println("  " + t.brand("▶ Now Playing:") + " " + t.highlight(movie.getTitle())
-                + t.dim(" (" + String.format("%.0f min", movie.getDurationMinutes()) + " · " + status.plan().getResolution() + ")"));
-        Integer rating = io.readOptionalInt("  Rate this movie (1-5 ★, or press Enter to skip): ", 1, 5);
+        io.println("  " + t.brand(s.play() + " Now Playing:") + " " + t.highlight(movie.getTitle())
+                + t.dim(" (" + String.format("%.0f min", movie.getDurationMinutes()) + sep + status.plan().getResolution() + ")"));
+        Integer rating = io.readOptionalInt("  Rate this movie (1-5 " + s.starFull() + ", or press Enter to skip): ", 1, 5);
 
         try {
             WatchService.WatchResult result = watchService.watchMovie(userId, movie.getId(), rating);
-            io.printSuccess("Finished '" + result.movie().getTitle() + "' · Recorded as " + result.record().id()
+            io.printSuccess("Finished '" + result.movie().getTitle() + "'" + sep + "Recorded as " + result.record().id()
                     + (rating != null ? " (" + t.starRating(rating) + ")" : ""));
             int total = result.moviesWatchedThisCycle() + result.moviesRemaining();
             io.println("  Updated Quota: " + t.progressBar(result.moviesWatchedThisCycle(), total, 14)

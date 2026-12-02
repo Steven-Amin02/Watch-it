@@ -43,7 +43,9 @@ public final class SubscriptionMenuController {
     public String formatCompactStatusBar(User user) {
         SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(user.getId());
         ConsoleTheme t = io.theme();
-        String userPart = t.success("●") + " " + t.highlight(user.getUsername());
+        ConsoleSymbols s = io.symbols();
+        String pipe = t.dim(" " + s.pipe() + " ");
+        String userPart = t.success(s.onlineDot()) + " " + t.highlight(user.getUsername());
         String planPart;
         if (!report.tier().isPaidPlan()) {
             planPart = t.warning("Non-plan");
@@ -51,11 +53,11 @@ public final class SubscriptionMenuController {
             planPart = t.error(report.tier().getDisplayName() + " (EXPIRED)");
         } else {
             planPart = t.accent(report.tier().getDisplayName())
-                    + t.dim(" · " + report.daysRemaining() + "d left");
+                    + t.dim(" " + s.dot() + " " + report.daysRemaining() + "d left");
         }
         String quotaPart = "Quota " + t.progressBar(report.moviesWatched(), report.plan().getMaxMoviesPerMonth(), 10);
-        String listPart = t.dim("Watchlist: " + user.getToWatchMovieIds().size());
-        return userPart + t.dim("  │  ") + planPart + t.dim("  │  ") + quotaPart + t.dim("  │  ") + listPart;
+        String listPart = t.dim("Saved: " + user.getToWatchMovieIds().size());
+        return userPart + pipe + planPart + pipe + quotaPart + pipe + listPart;
     }
 
     public void printNotifications(String userId) {
@@ -67,9 +69,10 @@ public final class SubscriptionMenuController {
 
     public void showMenu(User user) {
         String userId = user.getId();
+        ConsoleSymbols s = io.symbols();
         while (true) {
             SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(userId);
-            io.printScreenHeader("Home › Subscription & Billing", buildBillingStatusLine(user, report));
+            io.printScreenHeader("Home " + s.crumb() + " Subscription & Billing", buildBillingStatusLine(user, report));
             printCurrentPlanCard(report);
 
             io.println();
@@ -83,7 +86,7 @@ public final class SubscriptionMenuController {
                 io.printMenuOption("5", "Cancel Subscription", "Revert to Non-plan");
             }
             io.printMenuOption("6", "Billing & Payment History", "View masked card receipts");
-            io.printMenuOption("0", "← Back to Home", null);
+            io.printMenuOption("0", s.back() + " Back to Home", null);
 
             io.println();
             int choice = io.readIntInRange("  Choose option: ", 0, 6);
@@ -142,16 +145,18 @@ public final class SubscriptionMenuController {
         io.printSectionTitle("Select a Subscription Plan");
         io.printPlansTable(subscriptionService.getAllPlans(), current.tier());
 
+        ConsoleSymbols s = io.symbols();
+        String sep = " " + s.dot() + " ";
         io.println();
         for (int i = 0; i < PAID_TIERS.size(); i++) {
             PlanTier tier = PAID_TIERS.get(i);
             Plan p = subscriptionService.getPlan(tier);
             String note = (tier == current.tier() && current.active())
                     ? "Current active plan"
-                    : String.format("$%.2f/mo · %d movies · %s", p.getMonthlyPrice(), p.getMaxMoviesPerMonth(), p.getResolution());
+                    : String.format("$%.2f/mo%s%d movies%s%s", p.getMonthlyPrice(), sep, p.getMaxMoviesPerMonth(), sep, p.getResolution());
             io.printMenuOption(String.valueOf(i + 1), tier.getDisplayName(), note);
         }
-        io.printMenuOption("0", "← Cancel", null);
+        io.printMenuOption("0", s.back() + " Cancel", null);
 
         int pick = io.readIntInRange("\n  Select plan [0-3]: ", 0, 3);
         if (pick == 0) {
@@ -188,10 +193,11 @@ public final class SubscriptionMenuController {
     }
 
     private PaymentCard promptValidatedCard(double amount) {
+        ConsoleSymbols s = io.symbols();
         io.println();
-        io.println("  " + io.theme().highlight("Card Checkout") + io.theme().dim("  ·  Total due: ")
+        io.println("  " + io.theme().highlight("Card Checkout") + io.theme().dim(" " + s.dot() + " Total due: ")
                 + io.theme().gold(String.format("$%.2f", amount))
-                + io.theme().dim("  (type 'cancel' at any prompt to abort)"));
+                + io.theme().dim(" (type 'cancel' at any prompt to abort)"));
         io.printDivider();
 
         String cardNumber;
@@ -237,22 +243,29 @@ public final class SubscriptionMenuController {
 
     private void printCurrentPlanCard(SubscriptionService.SubscriptionStatusReport report) {
         ConsoleTheme t = io.theme();
+        ConsoleSymbols s = io.symbols();
+        String sep = " " + s.dot() + " ";
         io.println();
         String statusBadge = !report.tier().isPaidPlan()
                 ? t.warning("INACTIVE")
                 : (report.expired() ? t.error("EXPIRED") : t.success("ACTIVE"));
-        io.printf("  Plan: %s (%s)  ·  $%.2f/mo  ·  %s  ·  %d devices%n",
+        io.printf("  Plan: %s (%s)%s$%.2f/mo%s%s%s%d devices%n",
                 t.highlight(report.tier().getDisplayName()),
                 statusBadge,
+                sep,
                 report.plan().getMonthlyPrice(),
+                sep,
                 report.plan().getResolution(),
+                sep,
                 report.plan().getDeviceAccess());
         io.println("  Quota: " + t.progressBar(report.moviesWatched(), report.plan().getMaxMoviesPerMonth(), 16)
                 + t.dim(" (" + report.moviesRemaining() + " remaining)"));
         if (report.expirationDate() != null) {
-            io.printf("  Cycle: %s → %s  ·  Auto-Renew: %s%n",
+            io.printf("  Cycle: %s %s %s%sAuto-Renew: %s%n",
                     report.startDate(),
+                    s.arrow(),
                     report.expirationDate(),
+                    sep,
                     report.autoRenew() ? t.success("ON") : t.dim("OFF"));
         }
         for (String notice : report.notifications()) {
@@ -298,7 +311,8 @@ public final class SubscriptionMenuController {
     }
 
     private String buildBillingStatusLine(User user, SubscriptionService.SubscriptionStatusReport report) {
+        ConsoleSymbols s = io.symbols();
         return io.theme().dim("Account: ") + io.theme().highlight(user.getUsername())
-                + io.theme().dim("  │  Current Tier: ") + io.theme().accent(report.tier().getDisplayName());
+                + io.theme().dim("  " + s.pipe() + "  Current Tier: ") + io.theme().accent(report.tier().getDisplayName());
     }
 }
