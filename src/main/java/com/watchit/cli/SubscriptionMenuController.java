@@ -2,156 +2,290 @@ package com.watchit.cli;
 
 import com.watchit.domain.model.PaymentCard;
 import com.watchit.domain.model.PaymentTransaction;
+import com.watchit.domain.model.Plan;
 import com.watchit.domain.model.PlanTier;
 import com.watchit.domain.model.User;
+import com.watchit.domain.validation.Validators;
+import com.watchit.exception.ValidationException;
 import com.watchit.exception.WatchItException;
 import com.watchit.service.PaymentService;
 import com.watchit.service.SubscriptionService;
 
+import java.time.Clock;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Handles interactive subscription selection, checkout payments, renewals, and billing history.
+ * Handles subscription overview, visual plan comparison, guided card checkout,
+ * inline recovery checkout, renewals, and billing history.
  */
 public final class SubscriptionMenuController {
+    private static final List<PlanTier> PAID_TIERS = List.of(PlanTier.BASIC, PlanTier.STANDARD, PlanTier.PREMIUM);
+
     private final ConsoleIO io;
     private final SubscriptionService subscriptionService;
     private final PaymentService paymentService;
+    private final Clock clock;
 
     public SubscriptionMenuController(
             ConsoleIO io,
             SubscriptionService subscriptionService,
-            PaymentService paymentService
+            PaymentService paymentService,
+            Clock clock
     ) {
         this.io = Objects.requireNonNull(io);
         this.subscriptionService = Objects.requireNonNull(subscriptionService);
         this.paymentService = Objects.requireNonNull(paymentService);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    public String formatCompactStatusBar(User user) {
+        SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(user.getId());
+        ConsoleTheme t = io.theme();
+        String userPart = t.success("●") + " " + t.highlight(user.getUsername());
+        String planPart;
+        if (!report.tier().isPaidPlan()) {
+            planPart = t.warning("Non-plan");
+        } else if (report.expired()) {
+            planPart = t.error(report.tier().getDisplayName() + " (EXPIRED)");
+        } else {
+            planPart = t.accent(report.tier().getDisplayName())
+                    + t.dim(" · " + report.daysRemaining() + "d left");
+        }
+        String quotaPart = "Quota " + t.progressBar(report.moviesWatched(), report.plan().getMaxMoviesPerMonth(), 10);
+        String listPart = t.dim("Watchlist: " + user.getToWatchMovieIds().size());
+        return userPart + t.dim("  │  ") + planPart + t.dim("  │  ") + quotaPart + t.dim("  │  ") + listPart;
+    }
+
+    public void printNotifications(String userId) {
+        SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(userId);
+        for (String notice : report.notifications()) {
+            io.printWarning(notice);
+        }
     }
 
     public void showMenu(User user) {
+        String userId = user.getId();
         while (true) {
-            io.printHeader("Subscription & Billing (" + user.getUsername() + ")");
-            io.println("1. View Current Subscription Status");
-            io.println("2. View Available Plans");
-            io.println("3. Subscribe / Change Plan");
-            io.println("4. Renew Current Plan");
-            io.println("5. Toggle Auto-Renewal");
-            io.println("6. Cancel Subscription");
-            io.println("7. View Payment History");
-            io.println("0. Back");
+            SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(userId);
+            io.printScreenHeader("Home › Subscription & Billing", buildBillingStatusLine(user, report));
+            printCurrentPlanCard(report);
 
-            int choice = io.readIntInRange("Select an option: ", 0, 7);
+            io.println();
+            io.printMenuOption("1", "Compare All Plans", "See limits, resolution, and pricing");
+            io.printMenuOption("2", report.tier().isPaidPlan() ? "Change / Upgrade Plan" : "Subscribe to a Plan",
+                    "Instant activation with card checkout");
+            if (report.tier().isPaidPlan()) {
+                io.printMenuOption("3", "Renew Current Plan", "Start a fresh 30-day cycle and reset quota");
+                io.printMenuOption("4", report.autoRenew() ? "Disable Auto-Renewal" : "Enable Auto-Renewal",
+                        "Currently " + (report.autoRenew() ? "ON" : "OFF"));
+                io.printMenuOption("5", "Cancel Subscription", "Revert to Non-plan");
+            }
+            io.printMenuOption("6", "Billing & Payment History", "View masked card receipts");
+            io.printMenuOption("0", "← Back to Home", null);
+
+            io.println();
+            int choice = io.readIntInRange("  Choose option: ", 0, 6);
             try {
                 switch (choice) {
-                    case 1 -> showStatus(user.getId());
-                    case 2 -> io.printPlansTable(subscriptionService.getAllPlans());
-                    case 3 -> subscribeOrChange(user.getId());
-                    case 4 -> renew(user.getId());
-                    case 5 -> toggleAutoRenew(user.getId());
-                    case 6 -> cancel(user.getId());
-                    case 7 -> showPayments(user.getId());
+                    case 1 -> {
+                        io.printSectionTitle("WatchIt Plans");
+                        io.printPlansTable(subscriptionService.getAllPlans(), report.tier());
+                        io.pause();
+                    }
+                    case 2 -> quickCheckoutFlow(userId);
+                    case 3 -> {
+                        if (!report.tier().isPaidPlan()) {
+                            io.printWarning("Subscribe to a paid plan first.");
+                        } else {
+                            renewFlow(userId, report.plan());
+                        }
+                    }
+                    case 4 -> {
+                        if (!report.tier().isPaidPlan()) {
+                            io.printWarning("Auto-renewal applies only to paid plans.");
+                        } else {
+                            boolean next = !report.autoRenew();
+                            subscriptionService.toggleAutoRenew(userId, next);
+                            io.printSuccess("Auto-renewal turned " + (next ? "ON." : "OFF."));
+                        }
+                    }
+                    case 5 -> {
+                        if (!report.tier().isPaidPlan()) {
+                            io.printWarning("You have no active paid subscription to cancel.");
+                        } else if (io.readYesNo("  Cancel your " + report.tier().getDisplayName() + " plan?", false)) {
+                            subscriptionService.cancelSubscription(userId);
+                            io.printSuccess("Subscription cancelled. Account reverted to Non-plan.");
+                        }
+                    }
+                    case 6 -> showPaymentHistory(userId);
                     case 0 -> {
                         return;
                     }
                 }
+            } catch (ConsoleIO.FormCancelledException e) {
+                io.printInfo("Cancelled.");
             } catch (WatchItException ex) {
                 io.printError(ex.getMessage());
             }
         }
     }
 
-    public void printStatusBanner(String userId) {
-        SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(userId);
-        io.printf("Plan: %s | Status: %s | Quota Used: %d/%d%n",
-                report.tier().getDisplayName(),
-                report.active() ? "ACTIVE (expires " + report.expirationDate() + ")"
-                        : (report.expired() ? "EXPIRED" : "NO ACTIVE PLAN"),
-                report.moviesWatched(),
-                report.plan().getMaxMoviesPerMonth());
-        for (String notice : report.notifications()) {
-            io.printWarning(notice);
-        }
-    }
+    /**
+     * Guided checkout usable both from the Billing menu and inline when playback requires a plan/upgrade.
+     *
+     * @return true if a subscription change/renewal completed successfully
+     */
+    public boolean quickCheckoutFlow(String userId) {
+        SubscriptionService.SubscriptionStatusReport current = subscriptionService.checkStatus(userId);
+        io.printSectionTitle("Select a Subscription Plan");
+        io.printPlansTable(subscriptionService.getAllPlans(), current.tier());
 
-    private void showStatus(String userId) {
-        SubscriptionService.SubscriptionStatusReport report = subscriptionService.checkStatus(userId);
-        io.printDivider();
-        io.printf("%-20s: %s%n", "Current Plan", report.tier().getDisplayName());
-        io.printf("%-20s: $%.2f / month%n", "Monthly Price", report.plan().getMonthlyPrice());
-        io.printf("%-20s: %s%n", "Resolution", report.plan().getResolution());
-        io.printf("%-20s: %d device(s)%n", "Device Access", report.plan().getDeviceAccess());
-        io.printf("%-20s: %d member(s)%n", "Family Sharing", report.plan().getFamilySharing());
-        io.printf("%-20s: %s%n", "Benefits", report.plan().getAdditionalBenefit());
-        io.printf("%-20s: %s%n", "Active", report.active() ? "Yes" : "No");
-        if (report.startDate() != null) {
-            io.printf("%-20s: %s%n", "Start Date", report.startDate());
-            io.printf("%-20s: %s (%d day(s) remaining)%n", "Expiration Date", report.expirationDate(), report.daysRemaining());
-            io.printf("%-20s: %s%n", "Auto-Renew", report.autoRenew() ? "Enabled" : "Disabled");
+        io.println();
+        for (int i = 0; i < PAID_TIERS.size(); i++) {
+            PlanTier tier = PAID_TIERS.get(i);
+            Plan p = subscriptionService.getPlan(tier);
+            String note = (tier == current.tier() && current.active())
+                    ? "Current active plan"
+                    : String.format("$%.2f/mo · %d movies · %s", p.getMonthlyPrice(), p.getMaxMoviesPerMonth(), p.getResolution());
+            io.printMenuOption(String.valueOf(i + 1), tier.getDisplayName(), note);
         }
-        io.printf("%-20s: %d / %d (%d left)%n", "Monthly Usage",
-                report.moviesWatched(), report.plan().getMaxMoviesPerMonth(), report.moviesRemaining());
-        io.printDivider();
-        for (String notice : report.notifications()) {
-            io.printWarning(notice);
-        }
-    }
+        io.printMenuOption("0", "← Cancel", null);
 
-    private void subscribeOrChange(String userId) {
-        io.printPlansTable(subscriptionService.getAllPlans());
-        String rawPlan = io.readNonBlank("Enter desired plan (BASIC, STANDARD, PREMIUM): ");
-        PlanTier targetTier = PlanTier.fromString(rawPlan).orElse(null);
-        if (targetTier == null || !targetTier.isPaidPlan()) {
-            io.printError("Please choose BASIC, STANDARD, or PREMIUM.");
-            return;
+        int pick = io.readIntInRange("\n  Select plan [0-3]: ", 0, 3);
+        if (pick == 0) {
+            return false;
+        }
+        PlanTier targetTier = PAID_TIERS.get(pick - 1);
+        Plan targetPlan = subscriptionService.getPlan(targetTier);
+
+        if (targetTier == current.tier() && current.active()) {
+            io.printWarning("You already have an active " + targetTier.getDisplayName() + " plan.");
+            if (current.moviesRemaining() == 0 && io.readYesNo("  Renew now to reset your monthly movie quota?", true)) {
+                return renewFlow(userId, targetPlan);
+            }
+            return false;
         }
 
-        boolean autoRenew = io.readYesNo("Enable automatic monthly renewal? (y/n): ");
-        PaymentCard card = promptCardDetails();
+        boolean autoRenew = io.readYesNo("  Enable automatic monthly renewal?", true);
+        PaymentCard card = promptValidatedCard(targetPlan.getMonthlyPrice());
 
         SubscriptionService.SubscriptionChangeResult result =
                 subscriptionService.subscribeOrChangePlan(userId, targetTier, card, autoRenew);
-        io.printSuccess("Subscribed to " + result.plan().getTier().getDisplayName()
-                + " ($" + String.format("%.2f", result.receipt().amount()) + ").");
-        io.println("Receipt ID: " + result.receipt().id() + " | Card: " + result.receipt().maskedCardNumber());
+        printReceiptCard(result);
+        io.pause();
+        return true;
     }
 
-    private void renew(String userId) {
-        PaymentCard card = promptCardDetails();
+    private boolean renewFlow(String userId, Plan plan) {
+        io.printSectionTitle("Renew " + plan.getTier().getDisplayName() + " Plan");
+        PaymentCard card = promptValidatedCard(plan.getMonthlyPrice());
         SubscriptionService.SubscriptionChangeResult result = subscriptionService.renewSubscription(userId, card);
-        io.printSuccess("Renewed " + result.plan().getTier().getDisplayName()
-                + " plan until " + result.user().getSubscription().getExpirationDate() + ".");
-        io.println("Receipt ID: " + result.receipt().id() + " | Card: " + result.receipt().maskedCardNumber());
+        printReceiptCard(result);
+        io.pause();
+        return true;
     }
 
-    private void toggleAutoRenew(String userId) {
-        boolean enable = io.readYesNo("Enable auto-renewal? (y/n): ");
-        subscriptionService.toggleAutoRenew(userId, enable);
-        io.printSuccess("Auto-renewal " + (enable ? "enabled." : "disabled."));
-    }
+    private PaymentCard promptValidatedCard(double amount) {
+        io.println();
+        io.println("  " + io.theme().highlight("Card Checkout") + io.theme().dim("  ·  Total due: ")
+                + io.theme().gold(String.format("$%.2f", amount))
+                + io.theme().dim("  (type 'cancel' at any prompt to abort)"));
+        io.printDivider();
 
-    private void cancel(String userId) {
-        if (!io.readYesNo("Are you sure you want to cancel your subscription? (y/n): ")) {
-            io.println("Cancellation aborted.");
-            return;
+        String cardNumber;
+        while (true) {
+            String raw = io.readCancelableNonBlank("  16-digit Visa/Mastercard Number: ");
+            try {
+                Validators.detectAndValidateCardNumber(raw);
+                cardNumber = raw;
+                break;
+            } catch (ValidationException ex) {
+                io.printError(ex.getMessage());
+            }
         }
-        subscriptionService.cancelSubscription(userId);
-        io.printSuccess("Subscription cancelled. Your account has been moved to Non-plan.");
+
+        String holder = io.readCancelableNonBlank("  Cardholder Name: ");
+
+        String cvv;
+        while (true) {
+            String raw = io.readCancelableNonBlank("  3-digit CVV: ");
+            try {
+                Validators.validateCvv(raw);
+                cvv = raw;
+                break;
+            } catch (ValidationException ex) {
+                io.printError(ex.getMessage());
+            }
+        }
+
+        YearMonth expiry;
+        while (true) {
+            YearMonth parsed = io.readCardExpiry("  Expiry (MM/yy or yyyy-MM): ");
+            try {
+                Validators.validateCardExpiry(parsed, YearMonth.now(clock));
+                expiry = parsed;
+                break;
+            } catch (ValidationException ex) {
+                io.printError(ex.getMessage());
+            }
+        }
+
+        return new PaymentCard(cardNumber, holder, cvv, expiry);
     }
 
-    private void showPayments(String userId) {
+    private void printCurrentPlanCard(SubscriptionService.SubscriptionStatusReport report) {
+        ConsoleTheme t = io.theme();
+        io.println();
+        String statusBadge = !report.tier().isPaidPlan()
+                ? t.warning("INACTIVE")
+                : (report.expired() ? t.error("EXPIRED") : t.success("ACTIVE"));
+        io.printf("  Plan: %s (%s)  ·  $%.2f/mo  ·  %s  ·  %d devices%n",
+                t.highlight(report.tier().getDisplayName()),
+                statusBadge,
+                report.plan().getMonthlyPrice(),
+                report.plan().getResolution(),
+                report.plan().getDeviceAccess());
+        io.println("  Quota: " + t.progressBar(report.moviesWatched(), report.plan().getMaxMoviesPerMonth(), 16)
+                + t.dim(" (" + report.moviesRemaining() + " remaining)"));
+        if (report.expirationDate() != null) {
+            io.printf("  Cycle: %s → %s  ·  Auto-Renew: %s%n",
+                    report.startDate(),
+                    report.expirationDate(),
+                    report.autoRenew() ? t.success("ON") : t.dim("OFF"));
+        }
+        for (String notice : report.notifications()) {
+            io.printWarning(notice);
+        }
+    }
+
+    private void printReceiptCard(SubscriptionService.SubscriptionChangeResult result) {
+        PaymentTransaction tx = result.receipt();
+        io.println();
+        io.printSuccess("Payment Approved & Plan Activated!");
+        io.printDivider();
+        io.printf("  %-16s %s%n", "Receipt ID:", tx.id());
+        io.printf("  %-16s %s ($%.2f/mo)%n", "Plan:", result.plan().getTier().getDisplayName(), tx.amount());
+        io.printf("  %-16s %s (%s)%n", "Card Charged:", tx.maskedCardNumber(),
+                tx.cardBrand() != null ? tx.cardBrand().getDisplayName() : "Card");
+        io.printf("  %-16s %s%n", "Valid Until:", result.user().getSubscription().getExpirationDate());
+        io.printDivider();
+    }
+
+    private void showPaymentHistory(String userId) {
+        io.printSectionTitle("Payment History");
         List<PaymentTransaction> history = paymentService.getTransactionsForUser(userId);
         if (history.isEmpty()) {
-            io.println("No payment transactions found.");
+            io.printInfo("No payment transactions on record yet.");
+            io.pause();
             return;
         }
-        io.printDivider();
-        io.printf("%-14s %-10s %-10s %-10s %-22s %-20s%n",
-                "Receipt ID", "Plan", "Amount", "Status", "Card", "Date");
+        io.printf("  %-14s %-10s %-9s %-11s %-21s %-12s%n",
+                "Receipt", "Plan", "Amount", "Status", "Card", "Date");
         io.printDivider();
         for (PaymentTransaction tx : history) {
-            io.printf("%-14s %-10s $%-9.2f %-10s %-22s %-20s%n",
+            io.printf("  %-14s %-10s $%-8.2f %-11s %-21s %-12s%n",
                     tx.id(),
                     tx.planTier().getDisplayName(),
                     tx.amount(),
@@ -160,14 +294,11 @@ public final class SubscriptionMenuController {
                     tx.processedAt().toLocalDate());
         }
         io.printDivider();
+        io.pause();
     }
 
-    private PaymentCard promptCardDetails() {
-        io.println("--- Card Payment Details (Visa / Mastercard) ---");
-        String cardNumber = io.readNonBlank("16-digit Card Number: ");
-        String holder = io.readNonBlank("Cardholder Name: ");
-        String cvv = io.readNonBlank("3-digit CVV: ");
-        YearMonth expiry = io.readCardExpiry("Expiry (MM/yy or yyyy-MM): ");
-        return new PaymentCard(cardNumber, holder, cvv, expiry);
+    private String buildBillingStatusLine(User user, SubscriptionService.SubscriptionStatusReport report) {
+        return io.theme().dim("Account: ") + io.theme().highlight(user.getUsername())
+                + io.theme().dim("  │  Current Tier: ") + io.theme().accent(report.tier().getDisplayName());
     }
 }
