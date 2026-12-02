@@ -2,7 +2,7 @@ package com.watchit.cli;
 
 /**
  * ANSI color palette and visual micro-components (progress bars, stars, badges)
- * honoring the NO_COLOR convention and degrading gracefully when ANSI is disabled.
+ * honoring the NO_COLOR convention and delegating all glyphs to ConsoleSymbols.
  */
 public final class ConsoleTheme {
     private static final String RESET = "\u001B[0m";
@@ -19,30 +19,40 @@ public final class ConsoleTheme {
     private static final String BRIGHT_RED = "\u001B[91m";
 
     private final boolean ansiEnabled;
+    private final ConsoleSymbols symbols;
 
     public ConsoleTheme(boolean ansiEnabled) {
+        this(ansiEnabled, ConsoleSymbols.ASCII);
+    }
+
+    public ConsoleTheme(boolean ansiEnabled, ConsoleSymbols symbols) {
         this.ansiEnabled = ansiEnabled;
+        this.symbols = symbols;
     }
 
     public static ConsoleTheme detectSystem() {
+        ConsoleSymbols detectedSymbols = ConsoleSymbols.detectSystem();
         String noColor = System.getenv("NO_COLOR");
         if (noColor != null && !noColor.isBlank()) {
-            return new ConsoleTheme(false);
+            return new ConsoleTheme(false, detectedSymbols);
         }
         String prop = System.getProperty("watchit.color");
         if (prop != null && !prop.isBlank()) {
-            return new ConsoleTheme(Boolean.parseBoolean(prop));
+            return new ConsoleTheme(Boolean.parseBoolean(prop), detectedSymbols);
         }
-        // Enable ANSI on modern terminals (Windows Terminal, PowerShell, macOS/Linux TTY, VS Code)
-        boolean hasConsole = System.console() != null
+        boolean hasTerminal = System.console() != null
                 || System.getenv("WT_SESSION") != null
                 || System.getenv("TERM_PROGRAM") != null
                 || System.getenv("TERM") != null;
-        return new ConsoleTheme(hasConsole);
+        return new ConsoleTheme(hasTerminal, detectedSymbols);
     }
 
     public boolean isAnsiEnabled() {
         return ansiEnabled;
+    }
+
+    public ConsoleSymbols symbols() {
+        return symbols;
     }
 
     public String bold(String text) {
@@ -91,45 +101,65 @@ public final class ConsoleTheme {
 
     public String progressBar(int used, int total, int width) {
         if (total <= 0) {
-            return dim("[" + "░".repeat(width) + "] 0/0");
+            return dim("[" + symbols.barEmpty().repeat(width) + "] 0/0");
         }
         int clamped = Math.min(Math.max(used, 0), total);
         int filled = (int) Math.round(((double) clamped / total) * width);
-        String bar = "█".repeat(filled) + "░".repeat(Math.max(0, width - filled));
+        String filledPart = symbols.barFull().repeat(filled);
+        String emptyPart = symbols.barEmpty().repeat(Math.max(0, width - filled));
         double ratio = (double) clamped / total;
-        String coloredBar;
+        String coloredFilled;
         if (ratio >= 1.0) {
-            coloredBar = error(bar);
+            coloredFilled = error(filledPart);
         } else if (ratio >= 0.8) {
-            coloredBar = warning(bar);
+            coloredFilled = warning(filledPart);
         } else {
-            coloredBar = success(bar);
+            coloredFilled = success(filledPart);
         }
-        return "[" + coloredBar + "] " + clamped + "/" + total;
+        return "[" + coloredFilled + dim(emptyPart) + "] " + clamped + "/" + total;
     }
 
     public String starRating(double ratingOutOf5) {
         int fullStars = (int) Math.round(Math.max(0.0, Math.min(5.0, ratingOutOf5)));
-        String stars = "★".repeat(fullStars) + "☆".repeat(5 - fullStars);
-        return gold(stars) + " " + String.format("%.1f", ratingOutOf5);
+        String filled = gold(symbols.starFull().repeat(fullStars));
+        String empty = dim(symbols.starEmpty().repeat(5 - fullStars));
+        return filled + empty + " " + String.format("%.1f", ratingOutOf5);
     }
 
     public String horizontalBar(long value, long max, int width) {
         if (max <= 0 || value <= 0) {
-            return dim("░".repeat(width));
+            return dim(symbols.barEmpty().repeat(width));
         }
         int filled = (int) Math.max(1, Math.round(((double) value / max) * width));
-        return accent("█".repeat(Math.min(filled, width))) + dim("░".repeat(Math.max(0, width - filled)));
+        return accent(symbols.barFull().repeat(Math.min(filled, width)))
+                + dim(symbols.barEmpty().repeat(Math.max(0, width - filled)));
     }
 
-    public static String truncate(String text, int maxLength) {
+    public String truncate(String text, int maxLength) {
         if (text == null) {
             return "";
         }
         if (text.length() <= maxLength) {
             return text;
         }
-        return text.substring(0, Math.max(0, maxLength - 1)) + "…";
+        String ell = symbols.ellipsis();
+        int keep = Math.max(0, maxLength - ell.length());
+        return text.substring(0, keep) + ell;
+    }
+
+    public static String formatCompactMoney(double amount) {
+        double abs = Math.abs(amount);
+        String sign = amount < 0 ? "-" : "";
+        if (abs >= 1_000_000_000.0) {
+            return String.format("%s$%.2fB", sign, abs / 1_000_000_000.0);
+        }
+        if (abs >= 1_000_000.0) {
+            return String.format("%s$%.1fM", sign, abs / 1_000_000.0);
+        }
+        if (abs >= 1_000.0) {
+            return String.format("%s$%.1fK", sign, abs / 1_000.0);
+        }
+        return String.format("%s$%.0f", sign, abs);
     }
 
     private String style(String codes, String text) {

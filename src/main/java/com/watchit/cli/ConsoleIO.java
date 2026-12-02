@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -24,13 +25,13 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Single centralized console I/O engine with styled headers, breadcrumbs,
+ * Single centralized console I/O engine with encoding-safe box drawing, breadcrumbs,
  * cancelable form inputs, password masking, and clean tabular formatting.
  */
 public final class ConsoleIO {
     public static final String CANCEL_TOKEN = "cancel";
 
-    private static final int PANEL_WIDTH = 86;
+    private static final int PANEL_WIDTH = 78;
     private static final Pattern ANSI_ESCAPE = Pattern.compile("\\u001B\\[[;\\d]*m");
     private static final DateTimeFormatter EXPIRY_MM_YY = DateTimeFormatter.ofPattern("MM/yy");
     private static final DateTimeFormatter EXPIRY_YYYY_MM = DateTimeFormatter.ofPattern("yyyy-MM");
@@ -42,11 +43,11 @@ public final class ConsoleIO {
     private final boolean interactive;
 
     public ConsoleIO(InputStream in, PrintStream out) {
-        this(in, out, null, new ConsoleTheme(false), false);
+        this(in, out, null, new ConsoleTheme(false, ConsoleSymbols.ASCII), false, StandardCharsets.UTF_8);
     }
 
-    public ConsoleIO(InputStream in, PrintStream out, Console systemConsole, ConsoleTheme theme, boolean interactive) {
-        this.reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+    public ConsoleIO(InputStream in, PrintStream out, Console systemConsole, ConsoleTheme theme, boolean interactive, Charset inputCharset) {
+        this.reader = new BufferedReader(new InputStreamReader(in, inputCharset));
         this.out = out;
         this.systemConsole = systemConsole;
         this.theme = theme;
@@ -56,12 +57,17 @@ public final class ConsoleIO {
     public static ConsoleIO system() {
         Console console = System.console();
         ConsoleTheme detected = ConsoleTheme.detectSystem();
-        PrintStream utf8Out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
-        return new ConsoleIO(System.in, utf8Out, console, detected, console != null);
+        Charset inCharset = console != null ? console.charset() : Charset.defaultCharset();
+        // Use System.out directly so JVM respects the OS terminal's active stdout.encoding without mojibake.
+        return new ConsoleIO(System.in, System.out, console, detected, console != null, inCharset);
     }
 
     public ConsoleTheme theme() {
         return theme;
+    }
+
+    public ConsoleSymbols symbols() {
+        return theme.symbols();
     }
 
     public boolean isInteractive() {
@@ -85,25 +91,29 @@ public final class ConsoleIO {
     }
 
     public void printBanner() {
+        ConsoleSymbols s = symbols();
         out.println();
-        out.println(theme.brand("╭" + "─".repeat(PANEL_WIDTH - 2) + "╮"));
-        printBoxRow(theme.brand("▶  W A T C H I T") + theme.dim("  —  Terminal Streaming Platform"), true);
-        out.println(theme.brand("╰" + "─".repeat(PANEL_WIDTH - 2) + "╯"));
+        out.println(theme.brand(s.topLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.topRight()));
+        printBoxRow(theme.brand(s.play() + "  W A T C H I T")
+                + theme.dim("  " + s.dash() + "  Terminal Streaming Platform"), true);
+        out.println(theme.brand(s.bottomLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.bottomRight()));
     }
 
     public void printScreenHeader(String breadcrumb, String statusLine) {
+        ConsoleSymbols s = symbols();
         out.println();
-        out.println(theme.accent("╭" + "─".repeat(PANEL_WIDTH - 2) + "╮"));
-        printBoxRow(theme.brand("WATCHIT") + theme.dim("  ›  ") + theme.highlight(breadcrumb), false);
+        out.println(theme.accent(s.topLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.topRight()));
+        printBoxRow(theme.brand("WATCHIT") + theme.dim("  " + s.crumb() + "  ") + theme.highlight(breadcrumb), false);
         if (statusLine != null && !statusLine.isBlank()) {
             printBoxRow(statusLine, false);
         }
-        out.println(theme.accent("╰" + "─".repeat(PANEL_WIDTH - 2) + "╯"));
+        out.println(theme.accent(s.bottomLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.bottomRight()));
     }
 
     private void printBoxRow(String content, boolean brandBorder) {
-        String border = brandBorder ? theme.brand("│") : theme.accent("│");
-        int innerWidth = PANEL_WIDTH - 4; // 2 border chars + 2 side padding spaces
+        ConsoleSymbols s = symbols();
+        String border = brandBorder ? theme.brand(s.vertical()) : theme.accent(s.vertical());
+        int innerWidth = PANEL_WIDTH - 4;
         int visibleLen = visibleLength(content);
         if (visibleLen <= innerWidth) {
             out.println(border + "  " + content + " ".repeat(innerWidth - visibleLen) + border);
@@ -120,38 +130,39 @@ public final class ConsoleIO {
     }
 
     public void printSectionTitle(String title) {
+        ConsoleSymbols s = symbols();
         out.println();
-        out.println(theme.highlight("▸ " + title));
-        out.println(theme.dim("─".repeat(PANEL_WIDTH)));
+        out.println(theme.highlight(s.section() + " " + title));
+        out.println(theme.dim(s.horizontal().repeat(PANEL_WIDTH)));
     }
 
     public void printDivider() {
-        out.println(theme.dim("─".repeat(PANEL_WIDTH)));
+        out.println(theme.dim(symbols().horizontal().repeat(PANEL_WIDTH)));
     }
 
     public void printMenuOption(String key, String label, String hint) {
         String keyPart = theme.keyHint(key);
         if (hint != null && !hint.isBlank()) {
-            out.println("  " + keyPart + " " + label + " " + theme.dim("— " + hint));
+            out.println("  " + keyPart + " " + label + " " + theme.dim(symbols().dash() + " " + hint));
         } else {
             out.println("  " + keyPart + " " + label);
         }
     }
 
     public void printSuccess(String message) {
-        out.println(theme.success("  ✓ " + message));
+        out.println(theme.success("  " + symbols().ok() + " " + message));
     }
 
     public void printWarning(String message) {
-        out.println(theme.warning("  ! " + message));
+        out.println(theme.warning("  " + symbols().warn() + " " + message));
     }
 
     public void printError(String message) {
-        out.println(theme.error("  ✕ " + message));
+        out.println(theme.error("  " + symbols().err() + " " + message));
     }
 
     public void printInfo(String message) {
-        out.println(theme.dim("  ℹ " + message));
+        out.println(theme.dim("  " + symbols().info() + " " + message));
     }
 
     public void pause() {
@@ -171,21 +182,22 @@ public final class ConsoleIO {
             printInfo("No movies match this view.");
             return;
         }
+        ConsoleSymbols s = symbols();
         printDivider();
-        printf("  %-5s %-30s %-12s %-7s %-8s %-8s %-6s%n",
+        printf("  %-5s %-28s %-10s %-6s %-8s %-7s %-6s%n",
                 "#", "Title", "Genre", "IMDb", "Rating", "Views", "Year");
         printDivider();
         for (int i = 0; i < movies.size(); i++) {
             Movie m = movies.get(i);
             boolean saved = watchlistIds != null && watchlistIds.contains(m.getId());
-            String titlePrefix = saved ? "★ " : "";
-            String title = ConsoleTheme.truncate(titlePrefix + m.getTitle(), 29);
+            String titlePrefix = saved ? s.savedStar() + " " : "";
+            String title = theme.truncate(titlePrefix + m.getTitle(), 27);
             String year = m.getReleaseDate() != null ? String.valueOf(m.getReleaseDate().getYear()) : "----";
             String ratingDisplay = m.getRatingCount() > 0 ? String.format("%.1f/5", m.getUserRating()) : "  -- ";
-            printf("  %-5s %-30s %-12s %-7.1f %-8s %-8d %-6s%n",
+            printf("  %-5s %-28s %-10s %-6.1f %-8s %-7d %-6s%n",
                     "[" + (i + 1) + "]",
                     title,
-                    ConsoleTheme.truncate(m.getGenre(), 11),
+                    theme.truncate(m.getGenre(), 9),
                     m.getImdbScore(),
                     ratingDisplay,
                     m.getViews(),
@@ -193,71 +205,76 @@ public final class ConsoleIO {
         }
         printDivider();
         if (watchlistIds != null && !watchlistIds.isEmpty()) {
-            out.println(theme.dim("  ★ = In your Watchlist"));
+            out.println(theme.dim("  " + s.savedStar() + " = In your Watchlist"));
         }
     }
 
     public void printMovieDetailCard(Movie movie, boolean inWatchlist) {
+        ConsoleSymbols s = symbols();
+        String sep = " " + s.dot() + " ";
         out.println();
-        out.println(theme.accent("╭" + "─".repeat(PANEL_WIDTH - 2) + "╮"));
+        out.println(theme.accent(s.topLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.topRight()));
         String year = movie.getReleaseDate() != null ? String.valueOf(movie.getReleaseDate().getYear()) : "N/A";
         String badge = inWatchlist ? "  " + theme.badge("IN WATCHLIST") : "";
         printBoxRow(theme.highlight(movie.getTitle())
-                + theme.dim(" (" + year + ")  ·  " + movie.getId()) + badge, false);
+                + theme.dim(" (" + year + ")" + sep + movie.getId()) + badge, false);
         printBoxRow(theme.accent(movie.getGenre())
-                + theme.dim("  ·  ") + String.format("%.0f min", movie.getDurationMinutes())
-                + theme.dim("  ·  ") + movie.getCountry()
-                + theme.dim("  ·  IMDb ") + theme.gold("★ " + String.format("%.1f/10", movie.getImdbScore())), false);
-        out.println(theme.accent("├" + "─".repeat(PANEL_WIDTH - 2) + "┤"));
+                + theme.dim(sep) + String.format("%.0f min", movie.getDurationMinutes())
+                + theme.dim(sep) + movie.getCountry()
+                + theme.dim(sep + "IMDb ") + theme.gold(s.starFull() + " " + String.format("%.1f/10", movie.getImdbScore())), false);
+        out.println(theme.accent(s.midLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.midRight()));
 
         String userRating = movie.getRatingCount() > 0
                 ? theme.starRating(movie.getUserRating()) + theme.dim(" (" + movie.getRatingCount() + " ratings)")
                 : theme.dim("No user ratings yet");
-        printBoxRow(String.format("%-14s %s", "User Rating:", userRating), false);
-        printBoxRow(String.format("%-14s %,d views", "Popularity:", movie.getViews()), false);
-        printBoxRow(String.format("%-14s %s", "Released:", movie.getReleaseDate()), false);
+        printBoxRow(String.format("%-13s %s", "User Rating:", userRating), false);
+        printBoxRow(String.format("%-13s %,d views", "Popularity:", movie.getViews()), false);
+        printBoxRow(String.format("%-13s %s", "Released:", movie.getReleaseDate()), false);
 
         Director director = movie.getDirector();
         String dirText = director != null
                 ? director.getFullName() + " (" + director.getNationality() + ")"
                 : "Unknown";
-        printBoxRow(String.format("%-14s %s", "Director:", dirText), false);
+        printBoxRow(String.format("%-13s %s", "Director:", theme.truncate(dirText, 58)), false);
 
         String castText = movie.getCast().isEmpty()
                 ? "N/A"
                 : movie.getCast().stream().map(CastMember::getFullName).collect(Collectors.joining(", "));
-        printBoxRow(String.format("%-14s %s", "Cast:", castText), false);
+        printBoxRow(String.format("%-13s %s", "Cast:", theme.truncate(castText, 58)), false);
 
         String langsText = movie.getLanguages().isEmpty()
                 ? "N/A"
                 : movie.getLanguages().stream().map(Language::formatted).collect(Collectors.joining(", "));
-        printBoxRow(String.format("%-14s %s", "Languages:", langsText), false);
+        printBoxRow(String.format("%-13s %s", "Languages:", theme.truncate(langsText, 58)), false);
 
-        printBoxRow(String.format("%-14s Budget $%,.0f · Box Office $%,.0f · Net $%,.0f",
-                "Financials:", movie.getBudget(), movie.getRevenue(), movie.getProfitability()), false);
-        out.println(theme.accent("╰" + "─".repeat(PANEL_WIDTH - 2) + "╯"));
+        String financials = "Budget " + ConsoleTheme.formatCompactMoney(movie.getBudget())
+                + sep + "Box Office " + ConsoleTheme.formatCompactMoney(movie.getRevenue())
+                + sep + "Net " + ConsoleTheme.formatCompactMoney(movie.getProfitability());
+        printBoxRow(String.format("%-13s %s", "Financials:", financials), false);
+        out.println(theme.accent(s.bottomLeft() + s.horizontal().repeat(PANEL_WIDTH - 2) + s.bottomRight()));
     }
 
     public void printPlansTable(List<Plan> plans, PlanTier currentTier) {
-        out.println(theme.dim("─".repeat(92)));
-        printf("  %-18s %-10s %-10s %-9s %-9s %-8s %-26s%n",
-                "Plan", "Movies/Mo", "Price", "Quality", "Devices", "Family", "Benefits");
-        out.println(theme.dim("─".repeat(92)));
+        ConsoleSymbols s = symbols();
+        out.println(theme.dim(s.horizontal().repeat(PANEL_WIDTH)));
+        printf("  %-13s %-6s %-9s %-8s %-7s %-6s %-23s%n",
+                "Plan", "Limit", "Price", "Quality", "Device", "Fam", "Benefits");
+        out.println(theme.dim(s.horizontal().repeat(PANEL_WIDTH)));
         for (Plan plan : plans) {
             String name = plan.getTier().getDisplayName();
             if (currentTier != null && plan.getTier() == currentTier) {
                 name = name + " *";
             }
-            printf("  %-18s %-10d $%-9.2f %-9s %-9d %-8d %-26s%n",
+            printf("  %-13s %-6d $%-8.2f %-8s %-7d %-6d %-23s%n",
                     name,
                     plan.getMaxMoviesPerMonth(),
                     plan.getMonthlyPrice(),
-                    plan.getResolution(),
+                    theme.truncate(plan.getResolution(), 7),
                     plan.getDeviceAccess(),
                     plan.getFamilySharing(),
-                    ConsoleTheme.truncate(plan.getAdditionalBenefit(), 26));
+                    theme.truncate(plan.getAdditionalBenefit(), 22));
         }
-        out.println(theme.dim("─".repeat(92)));
+        out.println(theme.dim(s.horizontal().repeat(PANEL_WIDTH)));
         if (currentTier != null) {
             out.println(theme.dim("  * = Your current plan"));
         }
