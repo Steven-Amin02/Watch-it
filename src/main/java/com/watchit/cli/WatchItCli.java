@@ -128,7 +128,7 @@ public final class WatchItCli {
                     try {
                         subscriptionMenuController.quickCheckoutFlow(newUser.getId());
                     } catch (ConsoleIO.FormCancelledException e) {
-                        io.printInfo("Skipped plan selection — you can subscribe anytime from Home.");
+                        io.printInfo("Skipped plan selection " + io.symbols().dash() + " you can subscribe anytime from Home.");
                     } catch (WatchItException ex) {
                         io.printError(ex.getMessage());
                     }
