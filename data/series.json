@@ -1,0 +1,7 @@
+[ {
+  "id" : "S-1001",
+  "name" : "Christopher Nolan Essentials",
+  "description" : "Mind-bending blockbusters directed by Christopher Nolan.",
+  "releaseDate" : "2008-07-18",
+  "movieIds" : [ "M-1003", "M-1001", "M-1002" ]
+} ]

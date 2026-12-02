@@ -1,0 +1,285 @@
+[ {
+  "id" : "M-1001",
+  "title" : "Inception",
+  "releaseDate" : "2010-07-16",
+  "durationMinutes" : 148.0,
+  "imdbScore" : 8.8,
+  "userRating" : 4.8,
+  "ratingCount" : 25,
+  "views" : 420,
+  "genre" : "Sci-Fi",
+  "director" : {
+    "firstName" : "Christopher",
+    "lastName" : "Nolan",
+    "nationality" : "British",
+    "dateOfBirth" : "1970-07-30",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0634240"
+  },
+  "languages" : [ {
+    "name" : "English",
+    "original" : true,
+    "region" : "US"
+  }, {
+    "name" : "Arabic",
+    "original" : false,
+    "region" : "MENA"
+  }, {
+    "name" : "Spanish",
+    "original" : false,
+    "region" : "ES"
+  } ],
+  "cast" : [ {
+    "firstName" : "Leonardo",
+    "lastName" : "DiCaprio",
+    "dateOfBirth" : "1974-11-11",
+    "gender" : "Male",
+    "nationality" : "American",
+    "awards" : [ "Academy Award for Best Actor" ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 1.6E8,
+  "revenue" : 8.368E8,
+  "posterUrl" : "https://watchit.cdn/posters/inception.jpg",
+  "country" : "USA"
+}, {
+  "id" : "M-1002",
+  "title" : "Interstellar",
+  "releaseDate" : "2014-11-07",
+  "durationMinutes" : 169.0,
+  "imdbScore" : 8.7,
+  "userRating" : 4.9,
+  "ratingCount" : 32,
+  "views" : 510,
+  "genre" : "Sci-Fi",
+  "director" : {
+    "firstName" : "Christopher",
+    "lastName" : "Nolan",
+    "nationality" : "British",
+    "dateOfBirth" : "1970-07-30",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0634240"
+  },
+  "languages" : [ {
+    "name" : "English",
+    "original" : true,
+    "region" : "US"
+  }, {
+    "name" : "French",
+    "original" : false,
+    "region" : "FR"
+  } ],
+  "cast" : [ {
+    "firstName" : "Matthew",
+    "lastName" : "McConaughey",
+    "dateOfBirth" : "1969-11-04",
+    "gender" : "Male",
+    "nationality" : "American",
+    "awards" : [ ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 1.65E8,
+  "revenue" : 7.31E8,
+  "posterUrl" : "https://watchit.cdn/posters/interstellar.jpg",
+  "country" : "USA"
+}, {
+  "id" : "M-1003",
+  "title" : "The Dark Knight",
+  "releaseDate" : "2008-07-18",
+  "durationMinutes" : 152.0,
+  "imdbScore" : 9.0,
+  "userRating" : 4.9,
+  "ratingCount" : 48,
+  "views" : 640,
+  "genre" : "Action",
+  "director" : {
+    "firstName" : "Christopher",
+    "lastName" : "Nolan",
+    "nationality" : "British",
+    "dateOfBirth" : "1970-07-30",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0634240"
+  },
+  "languages" : [ {
+    "name" : "English",
+    "original" : true,
+    "region" : "US"
+  }, {
+    "name" : "German",
+    "original" : false,
+    "region" : "DE"
+  } ],
+  "cast" : [ {
+    "firstName" : "Christian",
+    "lastName" : "Bale",
+    "dateOfBirth" : "1974-01-30",
+    "gender" : "Male",
+    "nationality" : "British",
+    "awards" : [ ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 1.85E8,
+  "revenue" : 1.006E9,
+  "posterUrl" : "https://watchit.cdn/posters/dark-knight.jpg",
+  "country" : "USA"
+}, {
+  "id" : "M-1004",
+  "title" : "Dune: Part Two",
+  "releaseDate" : "2024-03-01",
+  "durationMinutes" : 166.0,
+  "imdbScore" : 8.5,
+  "userRating" : 4.6,
+  "ratingCount" : 19,
+  "views" : 310,
+  "genre" : "Sci-Fi",
+  "director" : {
+    "firstName" : "Denis",
+    "lastName" : "Villeneuve",
+    "nationality" : "Canadian",
+    "dateOfBirth" : "1967-10-03",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0898288"
+  },
+  "languages" : [ {
+    "name" : "English",
+    "original" : true,
+    "region" : "US"
+  }, {
+    "name" : "Arabic",
+    "original" : false,
+    "region" : "MENA"
+  } ],
+  "cast" : [ {
+    "firstName" : "Timothee",
+    "lastName" : "Chalamet",
+    "dateOfBirth" : "1995-12-27",
+    "gender" : "Male",
+    "nationality" : "American",
+    "awards" : [ ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 1.9E8,
+  "revenue" : 7.144E8,
+  "posterUrl" : "https://watchit.cdn/posters/dune2.jpg",
+  "country" : "USA"
+}, {
+  "id" : "M-1005",
+  "title" : "Parasite",
+  "releaseDate" : "2019-05-30",
+  "durationMinutes" : 132.0,
+  "imdbScore" : 8.5,
+  "userRating" : 4.7,
+  "ratingCount" : 21,
+  "views" : 290,
+  "genre" : "Thriller",
+  "director" : {
+    "firstName" : "Bong",
+    "lastName" : "Joon-ho",
+    "nationality" : "South Korean",
+    "dateOfBirth" : "1969-09-14",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0094435"
+  },
+  "languages" : [ {
+    "name" : "Korean",
+    "original" : true,
+    "region" : "KR"
+  }, {
+    "name" : "English",
+    "original" : false,
+    "region" : "US"
+  } ],
+  "cast" : [ {
+    "firstName" : "Song",
+    "lastName" : "Kang-ho",
+    "dateOfBirth" : "1967-01-17",
+    "gender" : "Male",
+    "nationality" : "South Korean",
+    "awards" : [ ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 1.14E7,
+  "revenue" : 2.631E8,
+  "posterUrl" : "https://watchit.cdn/posters/parasite.jpg",
+  "country" : "South Korea"
+}, {
+  "id" : "M-1006",
+  "title" : "Horizon Odyssey",
+  "releaseDate" : "2026-11-29",
+  "durationMinutes" : 124.0,
+  "imdbScore" : 8.1,
+  "userRating" : 4.4,
+  "ratingCount" : 8,
+  "views" : 85,
+  "genre" : "Sci-Fi",
+  "director" : {
+    "firstName" : "Denis",
+    "lastName" : "Villeneuve",
+    "nationality" : "Canadian",
+    "dateOfBirth" : "1967-10-03",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0898288"
+  },
+  "languages" : [ {
+    "name" : "English",
+    "original" : true,
+    "region" : "CA"
+  }, {
+    "name" : "French",
+    "original" : false,
+    "region" : "CA"
+  } ],
+  "cast" : [ {
+    "firstName" : "Timothee",
+    "lastName" : "Chalamet",
+    "dateOfBirth" : "1995-12-27",
+    "gender" : "Male",
+    "nationality" : "American",
+    "awards" : [ ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 9.5E7,
+  "revenue" : 2.1E8,
+  "posterUrl" : "https://watchit.cdn/posters/horizon-odyssey.jpg",
+  "country" : "Canada"
+}, {
+  "id" : "M-1007",
+  "title" : "The Shawshank Redemption",
+  "releaseDate" : "1994-09-23",
+  "durationMinutes" : 142.0,
+  "imdbScore" : 9.3,
+  "userRating" : 4.95,
+  "ratingCount" : 60,
+  "views" : 580,
+  "genre" : "Drama",
+  "director" : {
+    "firstName" : "Frank",
+    "lastName" : "Darabont",
+    "nationality" : "American",
+    "dateOfBirth" : "1959-01-28",
+    "gender" : "Male",
+    "socialMediaUrl" : "https://imdb.com/name/nm0001104"
+  },
+  "languages" : [ {
+    "name" : "English",
+    "original" : true,
+    "region" : "US"
+  }, {
+    "name" : "Spanish",
+    "original" : false,
+    "region" : "ES"
+  } ],
+  "cast" : [ {
+    "firstName" : "Morgan",
+    "lastName" : "Freeman",
+    "dateOfBirth" : "1937-06-01",
+    "gender" : "Male",
+    "nationality" : "American",
+    "awards" : [ ],
+    "socialMediaLinks" : [ ]
+  } ],
+  "budget" : 2.5E7,
+  "revenue" : 7.33E7,
+  "posterUrl" : "https://watchit.cdn/posters/shawshank.jpg",
+  "country" : "USA"
+} ]

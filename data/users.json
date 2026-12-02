@@ -1,0 +1,31 @@
+[ {
+  "id" : "U-10001",
+  "username" : "alex",
+  "passwordHash" : "pbkdf2_sha256$65536$uFpDLJrPabDGyzLiBzNCXw==$E/Yne7pu/YcYwVNt3lIsk2chR9I5Dyxo3xltoUJf4EQ=",
+  "email" : "alex@watchit.com",
+  "firstName" : "Alex",
+  "lastName" : "Morgan",
+  "subscription" : {
+    "planTier" : "STANDARD",
+    "startDate" : "2026-12-02",
+    "expirationDate" : "2027-01-01",
+    "moviesWatchedThisCycle" : 0,
+    "autoRenew" : true
+  },
+  "toWatchMovieIds" : [ ]
+}, {
+  "id" : "U-E9AF6444",
+  "username" : "steven-nashed",
+  "passwordHash" : "pbkdf2_sha256$65536$DBcwWTxS5NbOwova7NkRiA==$E9TQubsmlwZRJHhNYLw4rFQzlOpTw212voVqOpmhO30=",
+  "email" : "steven@watchit.com",
+  "firstName" : "steven",
+  "lastName" : "nashed",
+  "subscription" : {
+    "planTier" : "NONE",
+    "startDate" : null,
+    "expirationDate" : null,
+    "moviesWatchedThisCycle" : 0,
+    "autoRenew" : false
+  },
+  "toWatchMovieIds" : [ ]
+} ]

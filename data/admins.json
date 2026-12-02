@@ -1,0 +1,8 @@
+[ {
+  "id" : "A-10001",
+  "username" : "admin",
+  "passwordHash" : "pbkdf2_sha256$65536$pPjrj66Wud3IpbnQHRmOnw==$f2TPPPk6+Bu/dt6/rAVrIfyoDWj66IKHyLOB5FOkMO0=",
+  "email" : "admin@watchit.admin.com",
+  "firstName" : "System",
+  "lastName" : "Administrator"
+} ]

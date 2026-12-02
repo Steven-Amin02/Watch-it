@@ -1,0 +1,33 @@
+[ {
+  "tier" : "NONE",
+  "maxMoviesPerMonth" : 0,
+  "monthlyPrice" : 0.0,
+  "resolution" : "None",
+  "deviceAccess" : 0,
+  "familySharing" : 0,
+  "additionalBenefit" : "No streaming access"
+}, {
+  "tier" : "BASIC",
+  "maxMoviesPerMonth" : 5,
+  "monthlyPrice" : 10.0,
+  "resolution" : "SD",
+  "deviceAccess" : 2,
+  "familySharing" : 0,
+  "additionalBenefit" : "Standard library access"
+}, {
+  "tier" : "STANDARD",
+  "maxMoviesPerMonth" : 15,
+  "monthlyPrice" : 20.0,
+  "resolution" : "HD",
+  "deviceAccess" : 4,
+  "familySharing" : 2,
+  "additionalBenefit" : "Expanded library, HD streaming, family sharing"
+}, {
+  "tier" : "PREMIUM",
+  "maxMoviesPerMonth" : 50,
+  "monthlyPrice" : 35.0,
+  "resolution" : "4K UHD",
+  "deviceAccess" : 10,
+  "familySharing" : 4,
+  "additionalBenefit" : "Full library, 4K HDR, early releases, priority support"
+} ]
