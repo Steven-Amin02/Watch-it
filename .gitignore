@@ -27,6 +27,9 @@ out/
 .DS_Store
 Thumbs.db
 
+# Runtime JSON data store (auto-seeded on first launch)
+data/
+
 # Legacy flat-file runtime artifacts
 *.txt
 !LICENSE.txt
